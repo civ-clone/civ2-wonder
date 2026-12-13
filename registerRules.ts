@@ -27,7 +27,10 @@ import { deriveObsoleteRules } from '@civ-clone/base-wonder/lib/obsoleteRules';
 import cityCaptured from './Rules/City/captured';
 import cityTileYield from './Rules/City/tile-yield';
 import { darwinsVoyageStartedRules } from './lib/darwinsVoyage';
-import upgradedRules from '@civ-clone/base-unit-upgrade/lib/upgradedRules';
+import upgradedRules, {
+  registerUpgradedEmit,
+} from '@civ-clone/base-unit-upgrade/lib/upgradedRules';
+import { LeonardosWorkshop } from './Wonders';
 import Veteran from '@civ-clone/base-unit-improvement-veteran/UnitImprovements/Veteran';
 import governmentsAvailability from './Rules/Governments/availability';
 import playerAnarchyDuration from './Rules/Player/anarchy-duration';
@@ -123,12 +126,21 @@ export const register = (game: Game): void => {
       game.requirements,
       leonardoRegistries
     ),
-    // An upgraded unit is no longer a veteran, and the client is told (`civ_leonardo_upgrade` clears `UNITF_VETERAN`).
+    // A unit Leonardo's Workshop upgrades is no longer a veteran (`civ_leonardo_upgrade` clears `UNITF_VETERAN`). An
+    //  upgrade with another cause, such as a paid one from an add-on, keeps it.
     ...upgradedRules('civ2-wonder:unit/upgraded', {
       loses: [Veteran],
-      engine: game.engine,
+      cause: { kind: 'wonder', Wonder: LeonardosWorkshop },
+      emit: false,
       unitImprovementRegistry: game.unitImprovements,
     })
+  );
+
+  // The client is told, once a unit, by base-unit-upgrade's one emitter, which anything else that upgrades units shares.
+  registerUpgradedEmit(
+    game.rules,
+    game.engine,
+    'civ2-wonder:unit/upgraded/emit'
   );
 
   // Wonders going obsolete (@ENDWONDER): announced on the first discovery; base-wonder's `isObsolete` reads the entries.

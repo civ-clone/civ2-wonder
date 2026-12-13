@@ -32,6 +32,7 @@ import Description from '@civ-clone/core-rule/Description';
 import Effect from '@civ-clone/core-rule/Effect';
 import PlayerWorld from '@civ-clone/core-player-world/PlayerWorld';
 import { darwinsVoyageCompleteRules } from '../../lib/darwinsVoyage';
+import { builtUpgradeRule } from '@civ-clone/base-unit-upgrade/lib/wonderUpgradeRules';
 import { wonderBuiltRules } from '@civ-clone/base-wonder/lib/lifecycleRules';
 
 export interface BuildingCompleteRegistries extends LeonardoRegistries {
@@ -69,15 +70,10 @@ export const getRules = ({
   return [
     ...wonderBuiltRules(cityBuildRegistry, wonderRegistry, engine),
     ...darwinsVoyageCompleteRules(playerResearchRegistry, pendingEffects),
-    new BuildingComplete(
+    builtUpgradeRule(
       'civ2-wonder:city/building-complete/leonardos-workshop',
-      new Criterion(
-        (cityBuild: CityBuild, built: BuildableInstance): boolean =>
-          built instanceof LeonardosWorkshop
-      ),
-      new Effect((cityBuild: CityBuild): void => {
-        upgrade(cityBuild.city().player());
-      })
+      LeonardosWorkshop,
+      upgrade
     ),
     new BuildingComplete(
       'civ2-wonder:city/building-complete/apollo-program',

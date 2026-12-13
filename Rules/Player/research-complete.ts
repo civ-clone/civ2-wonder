@@ -12,11 +12,11 @@ import {
 } from '@civ-clone/core-wonder/WonderRegistry';
 import leonardoUpgrade, {
   LeonardoRegistries,
-  stolenAdvanceArrived,
+  leonardoWait,
 } from '../../lib/leonardo';
+import { advanceUpgradeRule } from '@civ-clone/base-unit-upgrade/lib/wonderUpgradeRules';
 import Complete from '@civ-clone/core-science/Rules/Complete';
 import Description from '@civ-clone/core-rule/Description';
-import Effect from '@civ-clone/core-rule/Effect';
 import { GreatLibrary, LeonardosWorkshop } from '../../Wonders';
 import PlayerResearch from '@civ-clone/core-science/PlayerResearch';
 import { describedRule } from '../../lib/describedRule';
@@ -48,23 +48,19 @@ export const getRules = (
   });
 
   return [
-    new Complete(
+    // Leonardo's Workshop, and again after the advance taken from a captured city, when `city_capture` runs its own pass
+    //  (`Rules/City/captured`).
+    advanceUpgradeRule(
       'civ2-wonder:player/research-complete/leonardos-workshop',
-      new Effect((playerResearch: PlayerResearch): void => {
-        const player = playerResearch.player();
-
-        upgrade(player);
-
-        // The advance taken from a captured city: `city_capture` then runs its own pass (`Rules/City/captured`).
-        if (stolenAdvanceArrived(player)) {
-          upgrade(player);
-        }
-      }),
-      new Description({
-        type: 'unit_upgrade',
-        subject: LeonardosWorkshop,
-        scope: 'player',
-      })
+      upgrade,
+      {
+        wait: leonardoWait,
+        description: new Description({
+          type: 'unit_upgrade',
+          subject: LeonardosWorkshop,
+          scope: 'player',
+        }),
+      }
     ),
     // base-wonder's rule, saying what it does (civ-clone/web-renderer#1196).
     ...greatLibraryRules(

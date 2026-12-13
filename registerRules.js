@@ -19,6 +19,7 @@ const captured_1 = require("./Rules/City/captured");
 const tile_yield_1 = require("./Rules/City/tile-yield");
 const darwinsVoyage_1 = require("./lib/darwinsVoyage");
 const upgradedRules_1 = require("@civ-clone/base-unit-upgrade/lib/upgradedRules");
+const Wonders_1 = require("./Wonders");
 const Veteran_1 = require("@civ-clone/base-unit-improvement-veteran/UnitImprovements/Veteran");
 const availability_1 = require("./Rules/Governments/availability");
 const anarchy_duration_1 = require("./Rules/Player/anarchy-duration");
@@ -67,12 +68,16 @@ const register = (game) => {
         requirementRegistry: game.requirements,
         wonderRegistry: game.wonders,
     }), ...(0, availability_1.default)(game.playerResearch, game.wonders, game.requirements), ...(0, anarchy_duration_1.default)(game.playerResearch, game.wonders, game.requirements), ...(0, research_complete_1.default)(game.playerResearch, game.wonders, game.requirements, leonardoRegistries), 
-    // An upgraded unit is no longer a veteran, and the client is told (`civ_leonardo_upgrade` clears `UNITF_VETERAN`).
+    // A unit Leonardo's Workshop upgrades is no longer a veteran (`civ_leonardo_upgrade` clears `UNITF_VETERAN`). An
+    //  upgrade with another cause, such as a paid one from an add-on, keeps it.
     ...(0, upgradedRules_1.default)('civ2-wonder:unit/upgraded', {
         loses: [Veteran_1.default],
-        engine: game.engine,
+        cause: { kind: 'wonder', Wonder: Wonders_1.LeonardosWorkshop },
+        emit: false,
         unitImprovementRegistry: game.unitImprovements,
     }));
+    // The client is told, once a unit, by base-unit-upgrade's one emitter, which anything else that upgrades units shares.
+    (0, upgradedRules_1.registerUpgradedEmit)(game.rules, game.engine, 'civ2-wonder:unit/upgraded/emit');
     // Wonders going obsolete (@ENDWONDER): announced on the first discovery; base-wonder's `isObsolete` reads the entries.
     game.requirements.add((0, obsoleteRules_1.deriveObsoleteRules)(game.playerResearch, game.rules, game.wonders), ...Requirements_1.obsoletedBy);
     game.rules.register(...(0, darwinsVoyage_1.darwinsVoyageStartedRules)(game.pendingEffects), ...(0, helpBuildWonder_1.helpBuildWonderActionRules)('civ2-wonder', game.cities, game.cityBuilds, game.rules), ...(0, helpBuildWonder_1.wonderHelpedRules)('civ2-wonder', Production_1.default, game.cityBuilds, game.rules), ...(0, yield_2.default)(game.wonders, game.playerResearch, game.requirements), ...(0, promotion_chance_1.default)(game.wonders, game.playerResearch, game.requirements), ...(0, lifecycleRules_1.wonderObsoleteRules)(game.engine), 

@@ -4,14 +4,11 @@ import {
 } from '@civ-clone/core-rule/RuleRegistry';
 import leonardoUpgrade, {
   LeonardoRegistries,
-  afterStolenAdvance,
+  leonardoWait,
 } from '../../lib/leonardo';
 import Captured from '@civ-clone/core-city/Rules/Captured';
-import City from '@civ-clone/core-city/City';
-import Effect from '@civ-clone/core-rule/Effect';
 import { LeonardosWorkshop } from '../../Wonders';
-import Player from '@civ-clone/core-player/Player';
-import { cityHasWonder } from '@civ-clone/base-wonder/lib/hasWonder';
+import { capturedUpgradeRule } from '@civ-clone/base-unit-upgrade/lib/wonderUpgradeRules';
 
 /** civ2-science's rule that takes an advance from a captured city, whose captor's client chooses it. */
 export const STEAL_ADVANCE_RULE = 'civ2-science:city/captured/steal-advance';
@@ -26,44 +23,18 @@ export const STEAL_ADVANCE_RULE = 'civ2-science:city/captured/steal-advance';
 export const getRules = (
   registries: LeonardoRegistries = {},
   ruleRegistry: RuleRegistry = ruleRegistryInstance
-): Captured[] => {
-  const upgrade = leonardoUpgrade(registries),
-    stealing = (
-      city: City,
-      captor: Player,
-      player: Player,
-      cause: unknown
-    ): boolean =>
-      ruleRegistry
-        .get(Captured)
-        .some(
-          (rule: Captured): boolean =>
-            rule.id() === STEAL_ADVANCE_RULE &&
-            rule.validate(city, captor, player, cause)
-        );
-
-  return [
-    new Captured(
-      'civ2-wonder:city/captured/leonardos-workshop',
-      cityHasWonder(
-        LeonardosWorkshop,
-        registries.wonderRegistry,
-        registries.playerResearchRegistry,
-        registries.requirementRegistry
-      ),
-      new Effect(
-        (city: City, captor: Player, player: Player, cause: unknown): void => {
-          if (stealing(city, captor, player, cause)) {
-            afterStolenAdvance(captor);
-
-            return;
-          }
-
-          upgrade(captor);
-        }
-      )
-    ),
-  ];
-};
+): Captured[] => [
+  capturedUpgradeRule(
+    'civ2-wonder:city/captured/leonardos-workshop',
+    LeonardosWorkshop,
+    leonardoUpgrade(registries),
+    {
+      playerResearchRegistry: registries.playerResearchRegistry,
+      requirementRegistry: registries.requirementRegistry,
+      wonderRegistry: registries.wonderRegistry,
+      waitFor: { ruleId: STEAL_ADVANCE_RULE, wait: leonardoWait, ruleRegistry },
+    }
+  ),
+];
 
 export default getRules;

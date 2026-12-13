@@ -14,6 +14,7 @@ const Criterion_1 = require("@civ-clone/core-rule/Criterion");
 const Description_1 = require("@civ-clone/core-rule/Description");
 const Effect_1 = require("@civ-clone/core-rule/Effect");
 const darwinsVoyage_1 = require("../../lib/darwinsVoyage");
+const wonderUpgradeRules_1 = require("@civ-clone/base-unit-upgrade/lib/wonderUpgradeRules");
 const lifecycleRules_1 = require("@civ-clone/base-wonder/lib/lifecycleRules");
 /**
  * A Wonder completed is registered, rivals building it are dropped and `wonder:built` is emitted (base-wonder). Then,
@@ -34,9 +35,7 @@ const getRules = ({ cityBuildRegistry = CityBuildRegistry_1.instance, engine = E
     return [
         ...(0, lifecycleRules_1.wonderBuiltRules)(cityBuildRegistry, wonderRegistry, engine),
         ...(0, darwinsVoyage_1.darwinsVoyageCompleteRules)(playerResearchRegistry, pendingEffects),
-        new BulidingComplete_1.default('civ2-wonder:city/building-complete/leonardos-workshop', new Criterion_1.default((cityBuild, built) => built instanceof Wonders_1.LeonardosWorkshop), new Effect_1.default((cityBuild) => {
-            upgrade(cityBuild.city().player());
-        })),
+        (0, wonderUpgradeRules_1.builtUpgradeRule)('civ2-wonder:city/building-complete/leonardos-workshop', Wonders_1.LeonardosWorkshop, upgrade),
         new BulidingComplete_1.default('civ2-wonder:city/building-complete/apollo-program', new Criterion_1.default((cityBuild, built) => built instanceof Wonders_1.ApolloProgram), new Effect_1.default((cityBuild, built) => {
             const tiles = cityBuild.city().tile().map().entries();
             playerWorldRegistry.forEach((playerWorld) => playerWorld.register(...tiles));

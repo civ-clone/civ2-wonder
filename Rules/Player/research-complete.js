@@ -5,9 +5,8 @@ const PlayerResearchRegistry_1 = require("@civ-clone/core-science/PlayerResearch
 const RequirementRegistry_1 = require("@civ-clone/core-requirement/RequirementRegistry");
 const WonderRegistry_1 = require("@civ-clone/core-wonder/WonderRegistry");
 const leonardo_1 = require("../../lib/leonardo");
-const Complete_1 = require("@civ-clone/core-science/Rules/Complete");
+const wonderUpgradeRules_1 = require("@civ-clone/base-unit-upgrade/lib/wonderUpgradeRules");
 const Description_1 = require("@civ-clone/core-rule/Description");
-const Effect_1 = require("@civ-clone/core-rule/Effect");
 const Wonders_1 = require("../../Wonders");
 const describedRule_1 = require("../../lib/describedRule");
 const greatLibraryRules_1 = require("@civ-clone/base-wonder/lib/greatLibraryRules");
@@ -30,18 +29,16 @@ const getRules = (playerResearchRegistry = PlayerResearchRegistry_1.instance, wo
         ...leonardoRegistries,
     });
     return [
-        new Complete_1.default('civ2-wonder:player/research-complete/leonardos-workshop', new Effect_1.default((playerResearch) => {
-            const player = playerResearch.player();
-            upgrade(player);
-            // The advance taken from a captured city: `city_capture` then runs its own pass (`Rules/City/captured`).
-            if ((0, leonardo_1.stolenAdvanceArrived)(player)) {
-                upgrade(player);
-            }
-        }), new Description_1.default({
-            type: 'unit_upgrade',
-            subject: Wonders_1.LeonardosWorkshop,
-            scope: 'player',
-        })),
+        // Leonardo's Workshop, and again after the advance taken from a captured city, when `city_capture` runs its own pass
+        //  (`Rules/City/captured`).
+        (0, wonderUpgradeRules_1.advanceUpgradeRule)('civ2-wonder:player/research-complete/leonardos-workshop', upgrade, {
+            wait: leonardo_1.leonardoWait,
+            description: new Description_1.default({
+                type: 'unit_upgrade',
+                subject: Wonders_1.LeonardosWorkshop,
+                scope: 'player',
+            }),
+        }),
         // base-wonder's rule, saying what it does (civ-clone/web-renderer#1196).
         ...(0, greatLibraryRules_1.greatLibraryRules)({
             GreatLibrary: Wonders_1.GreatLibrary,
