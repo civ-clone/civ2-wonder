@@ -80,4 +80,23 @@ export const wonderRows: [typeof Wonder, WonderRow][] = wonderTypes.map(
   ]
 );
 
+/**
+ * The Wonders a plugin provides in a Civ2 game rather than this package: Leonardo's Workshop, from
+ *  @civ-clone/leonardos-workshop, which the civ2 sets load. They keep their place in RULES.TXT's order (`wonderTypes`,
+ *  `wonderOrder`) and their rows, which the plugin's numbers are checked against, but nothing here builds them.
+ */
+export const pluginWonderTypes: (typeof Wonder)[] = [LeonardosWorkshop];
+
+/** The Wonders this package builds: `wonderTypes` but those a plugin provides. */
+export const ownWonderTypes: (typeof Wonder)[] = wonderTypes.filter(
+  (WonderType: typeof Wonder): boolean =>
+    !pluginWonderTypes.includes(WonderType)
+);
+
+/** Each of this package's Wonders with its row. */
+export const ownWonderRows: [typeof Wonder, WonderRow][] = wonderRows.filter(
+  ([WonderType]: [typeof Wonder, WonderRow]): boolean =>
+    ownWonderTypes.includes(WonderType)
+);
+
 export default wonderTypes;

@@ -41,13 +41,10 @@ ids, with Civ2's numbers from OpenCiv2's reconstruction of the original (richard
   - **Great Library:** an advance known by 2 civilizations, barbarians not counted, however they gained it (`addAdvance` processes `Complete` too, so huts, treaties and Philosophy count, as in `civ_give_advance`).
   - **Darwin's Voyage:** two research completions, each spending the progress towards it (`lib/darwinsVoyage`;
     `civ_research_complete` sets the progress to 0, where base-wonder's free completions keep it).
-  - **Leonardo's Workshop** (`lib/leonardo`, civ2-unit's `lib/upgrade`, base-unit-upgrade): every unit of its owner's
-    that has an upgrade becomes it at once, one step each, and stops being a veteran (`civ_leonardo_upgrade`). It runs
-    each time its owner is given an advance, however (`civ_give_advance`), when it's completed, and for whoever
-    captures its city (`city_capture_aftermath`). That last pass waits for the advance the captor takes from the city
-    (civ2-science's steal, which waits for the captor's choice) and runs after that advance's own pass, as in the
-    original, so a unit can go two steps. The wait isn't saved: a game saved while the captor chooses loses the pass. Once anyone knows Automobile it does nothing, including for the advance
-    that expires it. Clients hear `unit:upgraded` for each unit.
+  - **Leonardo's Workshop** comes from a plugin, `@civ-clone/leonardos-workshop` (civ-clone/plugin-upgrades), which
+    the civ2 sets load. It keeps its RULES.TXT row here (`pluginWonderTypes`), and its place in the Wonders' order
+    (the `BuildItemOrder` rule, the Wonders report). Its advance rule goes straight before the Great Library's, which
+    has an id for it (`GREAT_LIBRARY_RULE`).
   - **Apollo Program:** when it's completed, every player sees every square of the map (`wonder_apollo_reveal_map`
     reveals it to all, not only its builder), and `wonder:apollo-revealed` is emitted. Its spaceship gate is
     civ2-spaceship's: once anyone has built it, even if it's lost since, every city may build spaceship parts
@@ -91,8 +88,6 @@ ids, with Civ2's numbers from OpenCiv2's reconstruction of the original (richard
 ## Not yet (Civ2 M2a deviations and gaps)
 
 - **The Great Wall against barbarians** (their attack halved, and doubled against them): no combat hook.
-- **Leonardo's Workshop and a city given in a treaty** (`network_parley`'s city transfer upgrades for the new owner
-  too): no city changes hands by treaty yet.
 - **The Lighthouse's safe Triremes** are civ2-unit's (its coast-bound odds), not here.
 - **Darwin's Voyage's second completion** waits for the player's next choice of research (both do, if they weren't
   researching anything), and is spent at once then. Civ2 completes both at once, picking the next research there and then (`civ_research_complete` calls

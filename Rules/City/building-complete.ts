@@ -1,4 +1,4 @@
-import { ApolloProgram, LeonardosWorkshop } from '../../Wonders';
+import { ApolloProgram } from '../../Wonders';
 import {
   CityBuildRegistry,
   instance as cityBuildRegistryInstance,
@@ -23,7 +23,6 @@ import {
   WonderRegistry,
   instance as wonderRegistryInstance,
 } from '@civ-clone/core-wonder/WonderRegistry';
-import leonardoUpgrade, { LeonardoRegistries } from '../../lib/leonardo';
 import { BuildableInstance } from '@civ-clone/core-city-build/Buildable';
 import BuildingComplete from '@civ-clone/core-city-build/Rules/BulidingComplete';
 import CityBuild from '@civ-clone/core-city-build/CityBuild';
@@ -32,14 +31,15 @@ import Description from '@civ-clone/core-rule/Description';
 import Effect from '@civ-clone/core-rule/Effect';
 import PlayerWorld from '@civ-clone/core-player-world/PlayerWorld';
 import { darwinsVoyageCompleteRules } from '../../lib/darwinsVoyage';
-import { builtUpgradeRule } from '@civ-clone/base-unit-upgrade/lib/wonderUpgradeRules';
 import { wonderBuiltRules } from '@civ-clone/base-wonder/lib/lifecycleRules';
 
-export interface BuildingCompleteRegistries extends LeonardoRegistries {
+export interface BuildingCompleteRegistries {
   cityBuildRegistry?: CityBuildRegistry;
   engine?: Engine;
   pendingEffects?: PendingEffectRegistry;
+  playerResearchRegistry?: PlayerResearchRegistry;
   playerWorldRegistry?: PlayerWorldRegistry;
+  wonderRegistry?: WonderRegistry;
 }
 
 /**
@@ -47,7 +47,8 @@ export interface BuildingCompleteRegistries extends LeonardoRegistries {
  *  as OpenCiv2 `city_process_production_complete_improvement` (`src/auto/city_production.cpp`,
  *  richardpenman/civ2@49f26ec) goes on, in its order:
  * - Darwin's Voyage completes its player's research twice (`lib/darwinsVoyage`);
- * - Leonardo's Workshop upgrades its player's units at once (`civ_leonardo_upgrade`, `lib/leonardo`);
+ * - Leonardo's Workshop upgrades its player's units at once (`civ_leonardo_upgrade`): a plugin's rule
+ *   (@civ-clone/leonardos-workshop), placed straight after Darwin's Voyage's;
  * - the Apollo Program shows every player the whole map (`wonder_apollo_reveal_map` makes every square visible to all
  *   eight civilizations and every city known to them all, not just to its builder). A client learns of each square
  *   through `PlayerWorld#register`'s `VisibilityChanged`, and of the reveal itself from `wonder:apollo-revealed`.
@@ -59,44 +60,30 @@ export const getRules = ({
   playerResearchRegistry = playerResearchRegistryInstance,
   playerWorldRegistry = playerWorldRegistryInstance,
   wonderRegistry = wonderRegistryInstance,
-  ...leonardoRegistries
-}: BuildingCompleteRegistries = {}): BuildingComplete[] => {
-  const upgrade = leonardoUpgrade({
-    playerResearchRegistry,
-    wonderRegistry,
-    ...leonardoRegistries,
-  });
-
-  return [
-    ...wonderBuiltRules(cityBuildRegistry, wonderRegistry, engine),
-    ...darwinsVoyageCompleteRules(playerResearchRegistry, pendingEffects),
-    builtUpgradeRule(
-      'civ2-wonder:city/building-complete/leonardos-workshop',
-      LeonardosWorkshop,
-      upgrade
+}: BuildingCompleteRegistries = {}): BuildingComplete[] => [
+  ...wonderBuiltRules(cityBuildRegistry, wonderRegistry, engine),
+  ...darwinsVoyageCompleteRules(playerResearchRegistry, pendingEffects),
+  new BuildingComplete(
+    'civ2-wonder:city/building-complete/apollo-program',
+    new Criterion(
+      (cityBuild: CityBuild, built: BuildableInstance): boolean =>
+        built instanceof ApolloProgram
     ),
-    new BuildingComplete(
-      'civ2-wonder:city/building-complete/apollo-program',
-      new Criterion(
-        (cityBuild: CityBuild, built: BuildableInstance): boolean =>
-          built instanceof ApolloProgram
-      ),
-      new Effect((cityBuild: CityBuild, built: BuildableInstance): void => {
-        const tiles = cityBuild.city().tile().map().entries();
+    new Effect((cityBuild: CityBuild, built: BuildableInstance): void => {
+      const tiles = cityBuild.city().tile().map().entries();
 
-        playerWorldRegistry.forEach((playerWorld: PlayerWorld): void =>
-          playerWorld.register(...tiles)
-        );
+      playerWorldRegistry.forEach((playerWorld: PlayerWorld): void =>
+        playerWorld.register(...tiles)
+      );
 
-        engine.emit('wonder:apollo-revealed', built, cityBuild.city());
-      }),
-      new Description({
-        type: 'reveals_map',
-        subject: ApolloProgram,
-        scope: 'world',
-      })
-    ),
-  ];
-};
+      engine.emit('wonder:apollo-revealed', built, cityBuild.city());
+    }),
+    new Description({
+      type: 'reveals_map',
+      subject: ApolloProgram,
+      scope: 'world',
+    })
+  ),
+];
 
 export default getRules;

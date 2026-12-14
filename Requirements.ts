@@ -1,5 +1,5 @@
 import { Requirement, table } from '@civ-clone/core-requirement/Requirement';
-import { advanceType, wonderRows } from './lib/wonderTable';
+import { advanceType, ownWonderRows } from './lib/wonderTable';
 import Advance from '@civ-clone/core-science/Advance';
 import { WonderRow } from './data/wonders';
 import Wonder from '@civ-clone/core-wonder/Wonder';
@@ -12,7 +12,7 @@ import Wonder from '@civ-clone/core-wonder/Wonder';
 export const requiresAdvance: Requirement[] = table(
   'civ2-wonder:city/build/requires-advance',
   'requires',
-  wonderRows
+  ownWonderRows
     .filter(([, [, prerequisite]]) => advanceType(prerequisite) !== null)
     .map(
       ([WonderType, [, prerequisite]]: [typeof Wonder, WonderRow]): [
@@ -29,7 +29,7 @@ export const requiresAdvance: Requirement[] = table(
 export const obsoletedBy: Requirement[] = table(
   'civ2-wonder:wonder/obsolete',
   'obsoletedBy',
-  wonderRows
+  ownWonderRows
     .filter(([, [, , expiresWith]]) => advanceType(expiresWith) !== null)
     .map(
       ([WonderType, [, , expiresWith]]: [typeof Wonder, WonderRow]): [
