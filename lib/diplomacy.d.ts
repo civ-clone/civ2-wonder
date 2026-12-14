@@ -9,8 +9,10 @@ import { WonderRegistry } from '@civ-clone/core-wonder/WonderRegistry';
 import BuildingComplete from '@civ-clone/core-city-build/Rules/BulidingComplete';
 import Captured from '@civ-clone/core-city/Rules/Captured';
 import HasEmbassy from '@civ-clone/base-diplomacy/Rules/HasEmbassy';
+import Player from '@civ-clone/core-player/Player';
 import Wonder from '@civ-clone/core-wonder/Wonder';
 import Created from '@civ-clone/core-diplomacy/Rules/Interaction/Created';
+import TurnStart from '@civ-clone/core-player/Rules/TurnStart';
 export interface DiplomacyRegistries {
   interactionRegistry?: InteractionRegistry;
   pendingEffectRegistry?: PendingEffectRegistry;
@@ -47,6 +49,21 @@ export declare const embassyWonders: [typeof Wonder, string][];
  *
  * Barbarians take no part.
  */
+/**
+ * Marco Polo's Embassy and the United Nations act as an embassy with everyone, which is how their owner may name a
+ *  player it has never met. A `Sighting` (base-diplomacy-interaction-contact) keeps that, so it outlives a save and the
+ *  Wonder (civ-clone/web-renderer#2042): `player`, if it owns either, learns of every other player but the barbarians.
+ *  Older saves are given theirs this way when they're loaded.
+ */
+export declare const embassySightings: ({
+  interactionRegistry,
+  playerRegistry,
+  playerResearchRegistry,
+  requirementRegistry,
+  ruleRegistry,
+  turn,
+  wonderRegistry,
+}?: DiplomacyRegistries) => (player: Player, owns?: boolean) => void;
 export declare const getRules: ({
   interactionRegistry,
   pendingEffectRegistry,
@@ -61,5 +78,6 @@ export declare const getRules: ({
   | BuildingComplete
   | Captured
   | Created
+  | TurnStart
 )[];
 export default getRules;

@@ -8,8 +8,11 @@ import {
   EIFFEL_TOWER_APPLIED,
   EIFFEL_TOWER_CAPTURED_RULE,
   EIFFEL_TOWER_COMPLETE_RULE,
-  MANHATTAN_PROJECT_COMPLETE_RULE,
   EIFFEL_TOWER_CONTACT_RULE,
+  EMBASSY_SIGHTING_CAPTURED_RULE,
+  EMBASSY_SIGHTING_COMPLETE_RULE,
+  EMBASSY_SIGHTING_TURN_START_RULE,
+  MANHATTAN_PROJECT_COMPLETE_RULE,
   MARCO_POLOS_EMBASSY_EMBASSY_RULE,
   UNITED_NATIONS_EMBASSY_RULE,
 } from '../RuleIds';
@@ -71,6 +74,8 @@ import Contact from '@civ-clone/base-diplomacy-interaction-contact/Contact';
 import Created from '@civ-clone/core-diplomacy/Rules/Interaction/Created';
 import Interaction from '@civ-clone/core-diplomacy/Interaction';
 import Low from '@civ-clone/core-rule/Priorities/Low';
+import TurnStart from '@civ-clone/core-player/Rules/TurnStart';
+import makeSighting from '@civ-clone/base-diplomacy-interaction-contact/makeSighting';
 
 export interface DiplomacyRegistries {
   interactionRegistry?: InteractionRegistry;
@@ -115,6 +120,51 @@ export const embassyWonders: [typeof Wonder, string][] = [
  *
  * Barbarians take no part.
  */
+/**
+ * Marco Polo's Embassy and the United Nations act as an embassy with everyone, which is how their owner may name a
+ *  player it has never met. A `Sighting` (base-diplomacy-interaction-contact) keeps that, so it outlives a save and the
+ *  Wonder (civ-clone/web-renderer#2042): `player`, if it owns either, learns of every other player but the barbarians.
+ *  Older saves are given theirs this way when they're loaded.
+ */
+export const embassySightings =
+  ({
+    interactionRegistry = interactionRegistryInstance,
+    playerRegistry = playerRegistryInstance,
+    playerResearchRegistry = playerResearchRegistryInstance,
+    requirementRegistry = requirementRegistryInstance,
+    ruleRegistry = ruleRegistryInstance,
+    turn = turnInstance,
+    wonderRegistry = wonderRegistryInstance,
+  }: DiplomacyRegistries = {}) =>
+  (player: Player, owns: boolean = false): void => {
+    if (
+      isBarbarian(player) ||
+      !(
+        owns ||
+        embassyWonders.some(([WonderType]: [typeof Wonder, string]): boolean =>
+          playerOwnsWonder(
+            player,
+            WonderType,
+            wonderRegistry,
+            playerResearchRegistry,
+            requirementRegistry
+          )
+        )
+      )
+    ) {
+      return;
+    }
+
+    playerRegistry
+      .entries()
+      .filter(
+        (other: Player): boolean => other !== player && !isBarbarian(other)
+      )
+      .forEach((other: Player): void => {
+        makeSighting(interactionRegistry, player, other, ruleRegistry, turn);
+      });
+  };
+
 export const getRules = ({
   interactionRegistry = interactionRegistryInstance,
   pendingEffectRegistry = pendingEffectRegistryInstance,
@@ -129,6 +179,7 @@ export const getRules = ({
   | BuildingComplete
   | Captured
   | Created
+  | TurnStart
 )[] => {
   const relations = { interactionRegistry, ruleRegistry, turn },
     others = (player: Player): Player[] =>
@@ -188,7 +239,39 @@ export const getRules = ({
         requirementRegistry
       );
 
+  const sightings = embassySightings({
+    interactionRegistry,
+    playerRegistry,
+    playerResearchRegistry,
+    requirementRegistry,
+    ruleRegistry,
+    turn,
+    wonderRegistry,
+  });
+
   return [
+    // Its owner learns of everyone, the moment it's built (it owns it now, whether or not it's registered yet), when it
+    //  takes it, and at each turn's start, which also covers a player that appears later.
+    new BuildingComplete(
+      EMBASSY_SIGHTING_COMPLETE_RULE,
+      new Criterion((cityBuild: CityBuild, item: BuildableInstance): boolean =>
+        embassyWonders.some(([WonderType]: [typeof Wonder, string]): boolean =>
+          built(WonderType)(cityBuild, item)
+        )
+      ),
+      new Effect((cityBuild: CityBuild): void =>
+        sightings(cityBuild.city().player(), true)
+      )
+    ),
+    new Captured(
+      EMBASSY_SIGHTING_CAPTURED_RULE,
+      new Effect((city: City, captor: Player): void => sightings(captor))
+    ),
+    new TurnStart(
+      EMBASSY_SIGHTING_TURN_START_RULE,
+      new Effect((player: Player): void => sightings(player))
+    ),
+
     ...embassyWonders.map(
       ([WonderType, id]: [typeof Wonder, string]): HasEmbassy =>
         new HasEmbassy(
