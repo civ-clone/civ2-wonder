@@ -38,10 +38,15 @@ import Vendetta from '@civ-clone/library-diplomacy/Declarations/Vendetta';
 import Wonder from '@civ-clone/core-wonder/Wonder';
 import { expect } from 'chai';
 import diplomacy from '../lib/diplomacy';
-import Sighting from '@civ-clone/base-diplomacy-interaction-contact/Sighting';
 import TurnStart from '@civ-clone/core-player/Rules/TurnStart';
-import hasEmbassy from '@civ-clone/base-diplomacy/lib/embassy';
-import setUp from './lib/setUp';
+import Embassy from '@civ-clone/base-unit-action-establish-embassy/Embassy';
+import Lost from '@civ-clone/core-city/Rules/Lost';
+import Obsolete from '@civ-clone/core-wonder/Rules/Obsolete';
+import TemporaryEmbassy from '@civ-clone/base-diplomacy/TemporaryEmbassy';
+import hasEmbassy, {
+  hasOwnEmbassy,
+} from '@civ-clone/base-diplomacy/lib/embassy';
+import setUp, { TestCity } from './lib/setUp';
 
 // The diplomatic parts of Civ2's wonders that civ2-wonder applies (OpenCiv2 richardpenman/civ2@e39fe7b): embassies and
 //  contact for Marco Polo's and the United Nations, `civ_apply_eiffel_tower` (`civ.cpp:6794-6812`) and the Manhattan
@@ -105,6 +110,21 @@ const game = () => {
 
       (city as unknown as { player: () => Player }).player = () => captor;
       set.ruleRegistry.process(Captured, city, captor, player, null);
+      set.ruleRegistry.process(Lost, city, player, captor, null, false);
+    },
+    // `wonder`'s city is destroyed: the city goes, then the `Lost` rules (the wonder stays registered, as no
+    //  base-wonder rules are registered here; it's gone with its city all the same).
+    destroy = (wonder: Wonder): void => {
+      const city = wonder.city() as TestCity;
+
+      city.destroy();
+      set.ruleRegistry.process(Lost, city, city.player(), null, null, true);
+    },
+    // `WonderType` goes obsolete: its advance discovered by one of the players, then the `Obsolete` rules, as
+    //  base-wonder's do for the first discovery.
+    obsolete = (wonder: Wonder): void => {
+      set.research[3].addAdvance(Communism);
+      set.ruleRegistry.process(Obsolete, wonder, wonder.city());
     },
     met = (a: Player, b: Player, value = 50): void => {
       interactionRegistry.register(new Contact(a, b, set.ruleRegistry, turn));
@@ -120,9 +140,30 @@ const game = () => {
     barbarian,
     complete,
     capture,
+    destroy,
+    obsolete,
     met,
   };
 };
+
+// Who holds a `TemporaryEmbassy` with whom, by `names`, as `holder>host:provider`, sorted.
+const temporaryEmbassiesIn = (
+  interactionRegistry: InteractionRegistry,
+  names: Map<Player, string>
+): string[] =>
+  interactionRegistry
+    .entries()
+    .filter(
+      (interaction): interaction is TemporaryEmbassy =>
+        interaction instanceof TemporaryEmbassy
+    )
+    .map(
+      (embassy) =>
+        `${names.get(embassy.holder())}>${names.get(embassy.host())}:${embassy
+          .provider()
+          .replace('civ2-wonder:', '')}`
+    )
+    .sort();
 
 const contacts = (
   interactionRegistry: InteractionRegistry,
@@ -141,26 +182,26 @@ describe('diplomatic wonders', (): void => {
           players: [owner, other],
           interactionRegistry,
           ruleRegistry,
-          research,
           complete,
+          obsolete,
         } = game();
 
         expect(hasEmbassy({ interactionRegistry, ruleRegistry }, owner, other))
           .to.false;
 
-        complete(owner, WonderType);
+        const wonder = complete(owner, WonderType);
 
-        expect(hasEmbassy({ interactionRegistry, ruleRegistry }, owner, other))
-          .to.true;
-        expect(hasEmbassy({ interactionRegistry, ruleRegistry }, other, owner))
-          .to.false;
+        expect(hasEmbassy({ interactionRegistry }, owner, other)).to.true;
+        expect(hasEmbassy({ interactionRegistry }, other, owner)).to.false;
+        // It's no embassy of the owner's own, which a Diplomat could still establish.
+        expect(hasOwnEmbassy({ interactionRegistry }, owner, other)).to.false;
 
         // Marco Polo's expires with Communism, discovered by anyone; the United Nations doesn't.
-        research[3].addAdvance(Communism);
+        obsolete(wonder);
 
-        expect(
-          hasEmbassy({ interactionRegistry, ruleRegistry }, owner, other)
-        ).equal(WonderType === UnitedNations);
+        expect(hasEmbassy({ interactionRegistry }, owner, other)).equal(
+          WonderType === UnitedNations
+        );
       });
 
       it('makes no contact', (): void => {
@@ -178,7 +219,7 @@ describe('diplomatic wonders', (): void => {
         expect(contacts(interactionRegistry, owner, a)).equal(0);
       });
 
-      it('has its owner sight every other player but the barbarians: built, captured and at a turn start, once each way (civ-clone/web-renderer#2042)', (): void => {
+      it('gives its owner a temporary embassy with every other player but the barbarians, built, captured and at a turn start, and takes them away with the city (civ-clone/web-renderer#2050)', (): void => {
         const {
           players,
           barbarian,
@@ -186,54 +227,75 @@ describe('diplomatic wonders', (): void => {
           ruleRegistry,
           complete,
           capture,
+          destroy,
         } = game();
 
-        const sighted = (): string[] =>
-            interactionRegistry
-              .entries()
-              .filter(
-                (interaction): interaction is Sighting =>
-                  interaction instanceof Sighting
-              )
-              .map(
-                (sighting) =>
-                  `${names.get(sighting.seer())}>${names.get(sighting.seen())}`
-              )
-              .sort(),
-          [owner, a] = players,
+        const [owner, a] = players,
           names = new Map<Player, string>([
             ...players.map((player, index): [Player, string] => [
               player,
-              ['owner', 'a', 'b', 'c', 'd', 'e', 'f'][index],
+              ['owner', 'a', 'b', 'c'][index],
             ]),
             [barbarian, 'barbarian'],
           ]),
-          // Who `seer` has sighted: every other player but the barbarians.
-          all = (seer: string): string[] =>
+          provider =
+            WonderType === MarcoPolosEmbassy
+              ? 'marco-polos-embassy'
+              : 'united-nations',
+          // `holder`'s with every other player but the barbarians.
+          all = (holder: string): string[] =>
             players
               .map((player) => names.get(player)!)
-              .filter((name) => name !== seer)
-              .map((name) => `${seer}>${name}`);
+              .filter((name) => name !== holder)
+              .map((name) => `${holder}>${name}:${provider}`)
+              .sort(),
+          held = (): string[] =>
+            temporaryEmbassiesIn(interactionRegistry, names);
 
         ruleRegistry.process(TurnStart, owner);
 
-        expect(sighted()).to.deep.equal([]);
+        expect(held()).to.deep.equal([]);
 
         const wonder = complete(owner, WonderType);
 
-        expect(sighted()).to.deep.equal(all('owner'));
+        expect(held()).to.deep.equal(all('owner'));
 
         ruleRegistry.process(TurnStart, owner);
 
-        expect(sighted()).to.deep.equal(all('owner'));
+        // Once each.
+        expect(held()).to.deep.equal(all('owner'));
 
         capture(wonder, a);
 
-        expect(sighted()).to.deep.equal([...all('a'), ...all('owner')].sort());
+        // The captor gains them, as the owner loses them.
+        expect(held()).to.deep.equal(all('a'));
         expect(contacts(interactionRegistry, owner, a)).equal(0);
+
+        destroy(wonder);
+
+        expect(held()).to.deep.equal([]);
       });
 
-      it('gives an owner from an older game its sightings at its next turn start', (): void => {
+      it("leaves an embassy of the owner's own when it lapses", (): void => {
+        const {
+          players: [owner, a, b],
+          interactionRegistry,
+          ruleRegistry,
+          complete,
+          capture,
+        } = game();
+
+        interactionRegistry.register(new Embassy(owner, a, ruleRegistry));
+
+        const wonder = complete(owner, WonderType);
+
+        capture(wonder, b);
+
+        expect(hasEmbassy({ interactionRegistry }, owner, a)).true;
+        expect(hasEmbassy({ interactionRegistry }, owner, b)).false;
+      });
+
+      it('gives an owner from an older game its embassies at its next turn start', (): void => {
         const {
           players: [owner, a],
           interactionRegistry,
@@ -245,30 +307,89 @@ describe('diplomatic wonders', (): void => {
         // Built before these rules existed: registered, with no `BuildingComplete` rules run.
         build(new WonderType(city(owner), ruleRegistry));
 
-        const sightings = (): number =>
-          interactionRegistry
-            .entries()
-            .filter((interaction) => interaction instanceof Sighting).length;
-
-        expect(sightings()).equal(0);
+        expect(hasEmbassy({ interactionRegistry }, owner, a)).false;
 
         ruleRegistry.process(TurnStart, a);
 
-        expect(sightings()).equal(0);
+        expect(hasEmbassy({ interactionRegistry }, owner, a)).false;
 
         ruleRegistry.process(TurnStart, owner);
 
-        expect(
-          interactionRegistry
-            .getByPlayers(owner, a)
-            .some(
-              (interaction) =>
-                interaction instanceof Sighting && interaction.seer() === owner
-            )
-        ).true;
+        expect(hasEmbassy({ interactionRegistry }, owner, a)).true;
       });
     });
   }
+
+  it("gives Marco Polo's owner its embassies back with the United Nations, by its own provider", (): void => {
+    const { players, barbarian, interactionRegistry, complete, obsolete } =
+      game();
+
+    const [owner] = players,
+      names = new Map<Player, string>([
+        ...players.map((player, index): [Player, string] => [
+          player,
+          ['owner', 'a', 'b', 'c'][index],
+        ]),
+        [barbarian, 'barbarian'],
+      ]);
+
+    obsolete(complete(owner, MarcoPolosEmbassy));
+
+    expect(temporaryEmbassiesIn(interactionRegistry, names)).to.deep.equal([]);
+
+    complete(owner, UnitedNations);
+
+    expect(temporaryEmbassiesIn(interactionRegistry, names)).to.deep.equal([
+      'owner>a:united-nations',
+      'owner>b:united-nations',
+      'owner>c:united-nations',
+    ]);
+  });
+
+  it('keeps a temporary embassy through a save', (): void => {
+    class Greek extends Civilization {}
+    class English extends Civilization {}
+
+    const play = new Game(),
+      owner = new Player(play.rules),
+      other = new Player(play.rules);
+
+    play.engine.registerPlugins({ '@civ-clone/civ2-wonder': 'test' });
+    registerClasses(play);
+    play.classes.register(Greek, English, TemporaryEmbassy);
+    owner.setCivilization(new Greek());
+    other.setCivilization(new English());
+    play.players.register(owner, other);
+    play.interactions.register(
+      new TemporaryEmbassy(
+        owner,
+        other,
+        'civ2-wonder:marco-polos-embassy',
+        play.rules,
+        play.turn
+      )
+    );
+
+    const loaded = gameForLoad({
+      classes: play.classes,
+      engine: play.engine,
+      rules: new RuleRegistry(),
+    });
+
+    hydrate(save(play, { name: 'test', createdAt: 0 }), loaded);
+
+    const [loadedOwner, loadedOther] = loaded.players.entries(),
+      [embassy] = loaded.interactions
+        .entries()
+        .filter(
+          (interaction): interaction is TemporaryEmbassy =>
+            interaction instanceof TemporaryEmbassy
+        );
+
+    expect(embassy.holder()).equal(loadedOwner);
+    expect(embassy.host()).equal(loadedOther);
+    expect(embassy.provider()).equal('civ2-wonder:marco-polos-embassy');
+  });
 
   describe('the Eiffel Tower', (): void => {
     it("halves its builder's reputation, rounded down, lowers every other player's attitude to it by 25 and ends their vendettas against it", (): void => {

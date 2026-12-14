@@ -9,11 +9,12 @@ import {
   EIFFEL_TOWER_CAPTURED_RULE,
   EIFFEL_TOWER_COMPLETE_RULE,
   EIFFEL_TOWER_CONTACT_RULE,
-  EMBASSY_SIGHTING_CAPTURED_RULE,
-  EMBASSY_SIGHTING_COMPLETE_RULE,
-  EMBASSY_SIGHTING_TURN_START_RULE,
   MANHATTAN_PROJECT_COMPLETE_RULE,
   MARCO_POLOS_EMBASSY_EMBASSY_RULE,
+  TEMPORARY_EMBASSY_LOST_RULE,
+  TEMPORARY_EMBASSY_OBSOLETE_RULE,
+  TEMPORARY_EMBASSY_TRANSFERRED_RULE,
+  TEMPORARY_EMBASSY_TURN_START_RULE,
   UNITED_NATIONS_EMBASSY_RULE,
 } from '../RuleIds';
 import {
@@ -66,7 +67,6 @@ import CityBuild from '@civ-clone/core-city-build/CityBuild';
 import Criterion from '@civ-clone/core-rule/Criterion';
 import Description from '@civ-clone/core-rule/Description';
 import Effect from '@civ-clone/core-rule/Effect';
-import HasEmbassy from '@civ-clone/base-diplomacy/Rules/HasEmbassy';
 import Player from '@civ-clone/core-player/Player';
 import Wonder from '@civ-clone/core-wonder/Wonder';
 import isBarbarian from '@civ-clone/base-civilization-barbarian/isBarbarian';
@@ -76,7 +76,10 @@ import Interaction from '@civ-clone/core-diplomacy/Interaction';
 import Low from '@civ-clone/core-rule/Priorities/Low';
 import TurnStart from '@civ-clone/core-player/Rules/TurnStart';
 import isObsolete from '@civ-clone/base-wonder/lib/obsolete';
-import makeSighting from '@civ-clone/base-diplomacy-interaction-contact/makeSighting';
+import Lost from '@civ-clone/core-city/Rules/Lost';
+import Obsolete from '@civ-clone/core-wonder/Rules/Obsolete';
+import TemporaryEmbassy from '@civ-clone/base-diplomacy/TemporaryEmbassy';
+import Transferred from '@civ-clone/core-city/Rules/Transferred';
 
 export interface DiplomacyRegistries {
   interactionRegistry?: InteractionRegistry;
@@ -95,19 +98,32 @@ export const EIFFEL_TOWER_ATTITUDE = 25;
 /** The worst a reputation can be after the Manhattan Project is built (lower is better). */
 export const MANHATTAN_PROJECT_REPUTATION = 6;
 
-/** The wonders that act as an embassy with every other player, for their owner, with the rule that says so. */
-export const embassyWonders: [typeof Wonder, string][] = [
-  [MarcoPolosEmbassy, MARCO_POLOS_EMBASSY_EMBASSY_RULE],
-  [UnitedNations, UNITED_NATIONS_EMBASSY_RULE],
+/** What names Marco Polo's Embassy as the provider of a `TemporaryEmbassy`. */
+export const MARCO_POLOS_EMBASSY_PROVIDER = 'civ2-wonder:marco-polos-embassy';
+
+/** What names the United Nations as the provider of a `TemporaryEmbassy`. */
+export const UNITED_NATIONS_PROVIDER = 'civ2-wonder:united-nations';
+
+/** The wonders that act as an embassy with every other player, for their owner: each with its provider and rule id. */
+export const embassyWonders: [typeof Wonder, string, string][] = [
+  [
+    MarcoPolosEmbassy,
+    MARCO_POLOS_EMBASSY_PROVIDER,
+    MARCO_POLOS_EMBASSY_EMBASSY_RULE,
+  ],
+  [UnitedNations, UNITED_NATIONS_PROVIDER, UNITED_NATIONS_EMBASSY_RULE],
 ];
 
 /**
- * Marco Polo's Embassy and the United Nations act as an embassy with everyone, which is how their owner may name a
- *  player it has never met. A `Sighting` (base-diplomacy-interaction-contact) keeps that, so it outlives a save and the
- *  Wonder (civ-clone/web-renderer#2042): `player`, if it owns either, learns of every other player but the barbarians.
- *  An older game's owner is given theirs at its next turn start, and by the host when the game is loaded.
+ * Marco Polo's Embassy and the United Nations act as an embassy with everyone (civ-clone/web-renderer#2050): for each
+ *  it owns, `player` holds a base-diplomacy `TemporaryEmbassy` with every other player but the barbarians, naming the
+ *  wonder as its provider, and only while it owns it (base-wonder's `playerOwnsWonder`, which knows when a wonder is
+ *  obsolete or its city gone). This makes the ones missing and removes the ones that no longer hold, so it may be
+ *  called at any time. `built` is a wonder `player` has just built, which counts as owned unless it's obsolete already,
+ *  whether or not it's registered yet. A `TemporaryEmbassy` isn't an `Embassy`: it makes no contact, and it doesn't
+ *  stop a Diplomat establishing one of the player's own, which outlasts it.
  */
-export const embassySightings =
+export const temporaryEmbassies =
   ({
     interactionRegistry = interactionRegistryInstance,
     playerRegistry = playerRegistryInstance,
@@ -117,33 +133,68 @@ export const embassySightings =
     turn = turnInstance,
     wonderRegistry = wonderRegistryInstance,
   }: DiplomacyRegistries = {}) =>
-  (player: Player, owns: boolean = false): void => {
-    if (
-      isBarbarian(player) ||
-      !(
-        owns ||
-        embassyWonders.some(([WonderType]: [typeof Wonder, string]): boolean =>
-          playerOwnsWonder(
-            player,
-            WonderType,
-            wonderRegistry,
-            playerResearchRegistry,
-            requirementRegistry
-          )
-        )
-      )
-    ) {
-      return;
-    }
-
-    playerRegistry
+  (player: Player, built: typeof Wonder | null = null): void => {
+    const held = interactionRegistry
       .entries()
       .filter(
-        (other: Player): boolean => other !== player && !isBarbarian(other)
-      )
-      .forEach((other: Player): void => {
-        makeSighting(interactionRegistry, player, other, ruleRegistry, turn);
-      });
+        (interaction): interaction is TemporaryEmbassy =>
+          interaction instanceof TemporaryEmbassy &&
+          interaction.holder() === player
+      );
+
+    embassyWonders.forEach(
+      ([WonderType, provider]: [typeof Wonder, string, string]): void => {
+        const owns =
+            !isBarbarian(player) &&
+            (built === WonderType
+              ? !isObsolete(
+                  WonderType,
+                  playerResearchRegistry,
+                  requirementRegistry
+                )
+              : playerOwnsWonder(
+                  player,
+                  WonderType,
+                  wonderRegistry,
+                  playerResearchRegistry,
+                  requirementRegistry
+                )),
+          others = owns
+            ? playerRegistry
+                .entries()
+                .filter(
+                  (other: Player): boolean =>
+                    other !== player && !isBarbarian(other)
+                )
+            : [],
+          ofProvider = held.filter(
+            (embassy: TemporaryEmbassy): boolean =>
+              embassy.provider() === provider
+          );
+
+        ofProvider
+          .filter(
+            (embassy: TemporaryEmbassy): boolean =>
+              !others.includes(embassy.host())
+          )
+          .forEach((embassy: TemporaryEmbassy): void =>
+            interactionRegistry.unregister(embassy)
+          );
+
+        others
+          .filter(
+            (other: Player): boolean =>
+              !ofProvider.some(
+                (embassy: TemporaryEmbassy): boolean => embassy.host() === other
+              )
+          )
+          .forEach((other: Player): void =>
+            interactionRegistry.register(
+              new TemporaryEmbassy(player, other, provider, ruleRegistry, turn)
+            )
+          );
+      }
+    );
   };
 
 /**
@@ -152,8 +203,9 @@ export const embassySightings =
  *  Eiffel Tower and Magellan's Expedition itself, for the talks, the Senate, patience, reputation's recovery and share
  *  maps. Expired wonders count as absent (base-wonder's `playerOwnsWonder`, with civ2-wonder's expiries in the
  *  requirements).
- * - **Marco Polo's Embassy and the United Nations** act as an embassy with every other player for their owner
- *   (base-diplomacy's `HasEmbassy`; they set no `Embassy`, as the original sets no flag). They make no contact.
+ * - **Marco Polo's Embassy and the United Nations** act as an embassy with every other player for their owner, only
+ *   while it owns one (`temporaryEmbassies`: a `TemporaryEmbassy`, not an `Embassy`, as the original sets no flag).
+ *   They make no contact.
  * - **The Eiffel Tower** (`civ_apply_eiffel_tower`, `civ.cpp:6794-6812`), once for each player, when it is built or
  *   captured: its owner's reputation is halved (rounded down), every other player's attitude to it falls by 25, and
  *   every vendetta held against it ends. That it was applied is kept as a `PendingEffect` (`EIFFEL_TOWER_APPLIED`) on
@@ -176,10 +228,12 @@ export const getRules = ({
   turn = turnInstance,
   wonderRegistry = wonderRegistryInstance,
 }: DiplomacyRegistries = {}): (
-  | HasEmbassy
   | BuildingComplete
   | Captured
   | Created
+  | Lost
+  | Obsolete
+  | Transferred
   | TurnStart
 )[] => {
   const relations = { interactionRegistry, ruleRegistry, turn },
@@ -240,7 +294,7 @@ export const getRules = ({
         requirementRegistry
       );
 
-  const sightings = embassySightings({
+  const embassies = temporaryEmbassies({
     interactionRegistry,
     playerRegistry,
     playerResearchRegistry,
@@ -251,53 +305,47 @@ export const getRules = ({
   });
 
   return [
-    // Its owner learns of everyone, the moment it's built unless it's obsolete already (it owns it now, whether or not
-    //  it's registered yet), when it
-    //  takes it, and at each turn's start, which also covers a player that appears later.
-    new BuildingComplete(
-      EMBASSY_SIGHTING_COMPLETE_RULE,
-      new Criterion((cityBuild: CityBuild, item: BuildableInstance): boolean =>
-        embassyWonders.some(([WonderType]: [typeof Wonder, string]): boolean =>
-          built(WonderType)(cityBuild, item)
-        )
-      ),
-      new Effect((cityBuild: CityBuild, item: BuildableInstance): void =>
-        sightings(
-          cityBuild.city().player(),
-          !isObsolete(
-            item.constructor as typeof Wonder,
-            playerResearchRegistry,
-            requirementRegistry
-          )
-        )
-      )
-    ),
-    new Captured(
-      EMBASSY_SIGHTING_CAPTURED_RULE,
-      new Effect((city: City, captor: Player): void => sightings(captor))
-    ),
-    new TurnStart(
-      EMBASSY_SIGHTING_TURN_START_RULE,
-      new Effect((player: Player): void => sightings(player))
-    ),
-
+    // Its owner has an embassy with everyone the moment it's built, unless it's obsolete already (it owns it now,
+    //  whether or not it's registered yet).
     ...embassyWonders.map(
-      ([WonderType, id]: [typeof Wonder, string]): HasEmbassy =>
-        new HasEmbassy(
+      ([WonderType, , id]: [typeof Wonder, string, string]): BuildingComplete =>
+        new BuildingComplete(
           id,
-          new Effect(
-            (player: Player, other: Player): boolean =>
-              player !== other &&
-              playerOwnsWonder(
-                player,
-                WonderType,
-                wonderRegistry,
-                playerResearchRegistry,
-                requirementRegistry
-              )
+          new Criterion(built(WonderType)),
+          new Effect((cityBuild: CityBuild): void =>
+            embassies(cityBuild.city().player(), WonderType)
           ),
           new Description({ type: 'embassy_with_all', subject: WonderType })
         )
+    ),
+    // Which it loses with the city, captured or destroyed, as its captor gains them; `Lost` comes after the city has
+    //  changed hands, and after its wonders have gone with it.
+    new Lost(
+      TEMPORARY_EMBASSY_LOST_RULE,
+      new Effect((city: City, loser: Player, taker: Player | null): void => {
+        embassies(loser);
+
+        if (taker !== null) {
+          embassies(taker);
+        }
+      })
+    ),
+    new Transferred(
+      TEMPORARY_EMBASSY_TRANSFERRED_RULE,
+      new Effect((city: City, player: Player, from: Player): void => {
+        embassies(from);
+        embassies(player);
+      })
+    ),
+    // And when it goes obsolete (Marco Polo's, with Communism discovered by anyone).
+    new Obsolete(
+      TEMPORARY_EMBASSY_OBSOLETE_RULE,
+      new Effect((wonder: Wonder, city: City): void => embassies(city.player()))
+    ),
+    // And at each turn's start, which also covers a player that appears later, and a game from before these rules.
+    new TurnStart(
+      TEMPORARY_EMBASSY_TURN_START_RULE,
+      new Effect((player: Player): void => embassies(player))
     ),
 
     new BuildingComplete(
