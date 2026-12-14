@@ -11,24 +11,28 @@ export const STATUE_OF_LIBERTY_AVAILABILITY_RULE =
 export const STATUE_OF_LIBERTY_ANARCHY_RULE =
   'civ2-wonder:player/anarchy-duration/statue-of-liberty';
 
-/** Marco Polo's Embassy acts as an embassy with every other player for its owner (base-diplomacy's `HasEmbassy`). */
+/**
+ * Marco Polo's Embassy and the United Nations act as an embassy with every other player for their owner: a
+ *  base-diplomacy `TemporaryEmbassy` with each, which their provider (`MARCO_POLOS_EMBASSY_PROVIDER`,
+ *  `UNITED_NATIONS_PROVIDER`) names, given when either is built (civ-clone/web-renderer#2050).
+ */
 export const MARCO_POLOS_EMBASSY_EMBASSY_RULE =
-  'civ2-wonder:player/has-embassy/marco-polos-embassy';
-
-/** The United Nations acts as an embassy with every other player for its owner (base-diplomacy's `HasEmbassy`). */
+  'civ2-wonder:city/building-complete/marco-polos-embassy';
 export const UNITED_NATIONS_EMBASSY_RULE =
-  'civ2-wonder:player/has-embassy/united-nations';
+  'civ2-wonder:city/building-complete/united-nations';
 
 /**
- * Marco Polo's Embassy and the United Nations: their owner learns of every other player (a `Sighting`, which isn't
- *  contact), when either is built or captured and at the start of each of the owner's turns (civ-clone/web-renderer#2042).
+ * And given or taken away as either changes hands (a city lost, captured, destroyed, or given away), goes obsolete, and
+ *  at the start of each player's turn, which also covers a player that appears later.
  */
-export const EMBASSY_SIGHTING_COMPLETE_RULE =
-  'civ2-wonder:city/building-complete/embassy-sighting';
-export const EMBASSY_SIGHTING_CAPTURED_RULE =
-  'civ2-wonder:city/captured/embassy-sighting';
-export const EMBASSY_SIGHTING_TURN_START_RULE =
-  'civ2-wonder:player/turn-start/embassy-sighting';
+export const TEMPORARY_EMBASSY_LOST_RULE =
+  'civ2-wonder:city/lost/temporary-embassy';
+export const TEMPORARY_EMBASSY_TRANSFERRED_RULE =
+  'civ2-wonder:city/transferred/temporary-embassy';
+export const TEMPORARY_EMBASSY_OBSOLETE_RULE =
+  'civ2-wonder:obsolete/temporary-embassy';
+export const TEMPORARY_EMBASSY_TURN_START_RULE =
+  'civ2-wonder:player/turn-start/temporary-embassy';
 
 /** The Eiffel Tower's effect on its builder's reputation, the others' attitudes and their vendettas. */
 export const EIFFEL_TOWER_COMPLETE_RULE =

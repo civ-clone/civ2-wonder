@@ -51,8 +51,9 @@ ids, with Civ2's numbers from OpenCiv2's reconstruction of the original (richard
     (`civ2-spaceship:city/build/requires-apollo`), and every player gets a ship to put them in.
   - **Statue of Liberty:** any government, and Anarchy ends next turn.
   - **Diplomacy** (`lib/diplomacy`, M2d): **Marco Polo's Embassy** and **the United Nations** act as an embassy with
-    every other player for their owner (base-diplomacy's `HasEmbassy`, setting no `Embassy`), until they expire; they
-    make no contact. **The Eiffel Tower**, once for each player that builds or captures it (`civ_apply_eiffel_tower`):
+    every other player for their owner (`temporaryEmbassies`: a base-diplomacy `TemporaryEmbassy` with each, naming the
+    wonder as its provider, not an `Embassy`), only while it owns one: they go when it expires or its city is lost, and
+    the captor gains them. They make no contact, and don't stop a Diplomat establishing an embassy of the player's own. **The Eiffel Tower**, once for each player that builds or captures it (`civ_apply_eiffel_tower`):
     its reputation is halved, every other player likes it 25 better (one that meets it later, once civ2-diplomacy has
     seeded its attitude), and every vendetta against it ends. That it was applied is saved as a `PendingEffect`. **The Manhattan Project**, when it's built: every player's
     reputation becomes (reputation + 1) / 2, at most 6. The rest of these wonders' diplomacy is civ2-diplomacy's, which
