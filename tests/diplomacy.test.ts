@@ -41,6 +41,7 @@ import diplomacy from '../lib/diplomacy';
 import TurnStart from '@civ-clone/core-player/Rules/TurnStart';
 import Embassy from '@civ-clone/base-unit-action-establish-embassy/Embassy';
 import Lost from '@civ-clone/core-city/Rules/Lost';
+import Transferred from '@civ-clone/core-city/Rules/Transferred';
 import Obsolete from '@civ-clone/core-wonder/Rules/Obsolete';
 import TemporaryEmbassy from '@civ-clone/base-diplomacy/TemporaryEmbassy';
 import hasEmbassy, {
@@ -274,6 +275,34 @@ describe('diplomatic wonders', (): void => {
         destroy(wonder);
 
         expect(held()).to.deep.equal([]);
+      });
+
+      it('moves its temporary embassies with a city given away, and gives a barbarian captor none', (): void => {
+        const {
+          players: [owner, a],
+          barbarian,
+          interactionRegistry,
+          ruleRegistry,
+          complete,
+          capture,
+        } = game();
+
+        const wonder = complete(owner, WonderType),
+          city = wonder.city();
+
+        (city as unknown as { player: () => Player }).player = () => a;
+        ruleRegistry.process(Transferred, city, a, owner);
+
+        expect(hasEmbassy({ interactionRegistry }, owner, a)).false;
+        expect(hasEmbassy({ interactionRegistry }, a, owner)).true;
+
+        capture(wonder, barbarian);
+
+        expect(
+          interactionRegistry
+            .entries()
+            .filter((interaction) => interaction instanceof TemporaryEmbassy)
+        ).to.have.length(0);
       });
 
       it("leaves an embassy of the owner's own when it lapses", (): void => {
