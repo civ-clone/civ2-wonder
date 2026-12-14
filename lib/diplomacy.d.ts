@@ -30,6 +30,21 @@ export declare const MANHATTAN_PROJECT_REPUTATION = 6;
 /** The wonders that act as an embassy with every other player, for their owner, with the rule that says so. */
 export declare const embassyWonders: [typeof Wonder, string][];
 /**
+ * Marco Polo's Embassy and the United Nations act as an embassy with everyone, which is how their owner may name a
+ *  player it has never met. A `Sighting` (base-diplomacy-interaction-contact) keeps that, so it outlives a save and the
+ *  Wonder (civ-clone/web-renderer#2042): `player`, if it owns either, learns of every other player but the barbarians.
+ *  An older game's owner is given theirs at its next turn start, and by the host when the game is loaded.
+ */
+export declare const embassySightings: ({
+  interactionRegistry,
+  playerRegistry,
+  playerResearchRegistry,
+  requirementRegistry,
+  ruleRegistry,
+  turn,
+  wonderRegistry,
+}?: DiplomacyRegistries) => (player: Player, owns?: boolean) => void;
+/**
  * The diplomatic parts of Civilization II's wonders that aren't in civ2-diplomacy's own formulas (OpenCiv2,
  *  richardpenman/civ2@e39fe7b). civ2-diplomacy reads who owns Marco Polo's, the Great Wall, the United Nations, the
  *  Eiffel Tower and Magellan's Expedition itself, for the talks, the Senate, patience, reputation's recovery and share
@@ -49,21 +64,6 @@ export declare const embassyWonders: [typeof Wonder, string][];
  *
  * Barbarians take no part.
  */
-/**
- * Marco Polo's Embassy and the United Nations act as an embassy with everyone, which is how their owner may name a
- *  player it has never met. A `Sighting` (base-diplomacy-interaction-contact) keeps that, so it outlives a save and the
- *  Wonder (civ-clone/web-renderer#2042): `player`, if it owns either, learns of every other player but the barbarians.
- *  Older saves are given theirs this way when they're loaded.
- */
-export declare const embassySightings: ({
-  interactionRegistry,
-  playerRegistry,
-  playerResearchRegistry,
-  requirementRegistry,
-  ruleRegistry,
-  turn,
-  wonderRegistry,
-}?: DiplomacyRegistries) => (player: Player, owns?: boolean) => void;
 export declare const getRules: ({
   interactionRegistry,
   pendingEffectRegistry,

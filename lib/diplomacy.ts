@@ -75,6 +75,7 @@ import Created from '@civ-clone/core-diplomacy/Rules/Interaction/Created';
 import Interaction from '@civ-clone/core-diplomacy/Interaction';
 import Low from '@civ-clone/core-rule/Priorities/Low';
 import TurnStart from '@civ-clone/core-player/Rules/TurnStart';
+import isObsolete from '@civ-clone/base-wonder/lib/obsolete';
 import makeSighting from '@civ-clone/base-diplomacy-interaction-contact/makeSighting';
 
 export interface DiplomacyRegistries {
@@ -101,30 +102,10 @@ export const embassyWonders: [typeof Wonder, string][] = [
 ];
 
 /**
- * The diplomatic parts of Civilization II's wonders that aren't in civ2-diplomacy's own formulas (OpenCiv2,
- *  richardpenman/civ2@e39fe7b). civ2-diplomacy reads who owns Marco Polo's, the Great Wall, the United Nations, the
- *  Eiffel Tower and Magellan's Expedition itself, for the talks, the Senate, patience, reputation's recovery and share
- *  maps. Expired wonders count as absent (base-wonder's `playerOwnsWonder`, with civ2-wonder's expiries in the
- *  requirements).
- * - **Marco Polo's Embassy and the United Nations** act as an embassy with every other player for their owner
- *   (base-diplomacy's `HasEmbassy`; they set no `Embassy`, as the original sets no flag). They make no contact.
- * - **The Eiffel Tower** (`civ_apply_eiffel_tower`, `civ.cpp:6794-6812`), once for each player, when it is built or
- *   captured: its owner's reputation is halved (rounded down), every other player's attitude to it falls by 25, and
- *   every vendetta held against it ends. That it was applied is kept as a `PendingEffect` (`EIFFEL_TOWER_APPLIED`) on
- *   the player, which is never discharged, as the original's `CIVF_EIFFEL_APPLIED`. The original lowers every
- *   civilization's attitude, met or not; here an attitude is seeded when a pair meets (civ2-diplomacy), so a player
- *   that meets the owner later has its seeded attitude to it lowered by 25 then (`EIFFEL_TOWER_CONTACT_RULE`, after
- *   the seeding).
- * - **The Manhattan Project** (`city_production.cpp:2435-2438`), when it is built: every player's reputation becomes
- *   (reputation + 1) / 2, rounded down, at most 6.
- *
- * Barbarians take no part.
- */
-/**
  * Marco Polo's Embassy and the United Nations act as an embassy with everyone, which is how their owner may name a
  *  player it has never met. A `Sighting` (base-diplomacy-interaction-contact) keeps that, so it outlives a save and the
  *  Wonder (civ-clone/web-renderer#2042): `player`, if it owns either, learns of every other player but the barbarians.
- *  Older saves are given theirs this way when they're loaded.
+ *  An older game's owner is given theirs at its next turn start, and by the host when the game is loaded.
  */
 export const embassySightings =
   ({
@@ -165,6 +146,26 @@ export const embassySightings =
       });
   };
 
+/**
+ * The diplomatic parts of Civilization II's wonders that aren't in civ2-diplomacy's own formulas (OpenCiv2,
+ *  richardpenman/civ2@e39fe7b). civ2-diplomacy reads who owns Marco Polo's, the Great Wall, the United Nations, the
+ *  Eiffel Tower and Magellan's Expedition itself, for the talks, the Senate, patience, reputation's recovery and share
+ *  maps. Expired wonders count as absent (base-wonder's `playerOwnsWonder`, with civ2-wonder's expiries in the
+ *  requirements).
+ * - **Marco Polo's Embassy and the United Nations** act as an embassy with every other player for their owner
+ *   (base-diplomacy's `HasEmbassy`; they set no `Embassy`, as the original sets no flag). They make no contact.
+ * - **The Eiffel Tower** (`civ_apply_eiffel_tower`, `civ.cpp:6794-6812`), once for each player, when it is built or
+ *   captured: its owner's reputation is halved (rounded down), every other player's attitude to it falls by 25, and
+ *   every vendetta held against it ends. That it was applied is kept as a `PendingEffect` (`EIFFEL_TOWER_APPLIED`) on
+ *   the player, which is never discharged, as the original's `CIVF_EIFFEL_APPLIED`. The original lowers every
+ *   civilization's attitude, met or not; here an attitude is seeded when a pair meets (civ2-diplomacy), so a player
+ *   that meets the owner later has its seeded attitude to it lowered by 25 then (`EIFFEL_TOWER_CONTACT_RULE`, after
+ *   the seeding).
+ * - **The Manhattan Project** (`city_production.cpp:2435-2438`), when it is built: every player's reputation becomes
+ *   (reputation + 1) / 2, rounded down, at most 6.
+ *
+ * Barbarians take no part.
+ */
 export const getRules = ({
   interactionRegistry = interactionRegistryInstance,
   pendingEffectRegistry = pendingEffectRegistryInstance,
@@ -250,7 +251,8 @@ export const getRules = ({
   });
 
   return [
-    // Its owner learns of everyone, the moment it's built (it owns it now, whether or not it's registered yet), when it
+    // Its owner learns of everyone, the moment it's built unless it's obsolete already (it owns it now, whether or not
+    //  it's registered yet), when it
     //  takes it, and at each turn's start, which also covers a player that appears later.
     new BuildingComplete(
       EMBASSY_SIGHTING_COMPLETE_RULE,
@@ -259,8 +261,15 @@ export const getRules = ({
           built(WonderType)(cityBuild, item)
         )
       ),
-      new Effect((cityBuild: CityBuild): void =>
-        sightings(cityBuild.city().player(), true)
+      new Effect((cityBuild: CityBuild, item: BuildableInstance): void =>
+        sightings(
+          cityBuild.city().player(),
+          !isObsolete(
+            item.constructor as typeof Wonder,
+            playerResearchRegistry,
+            requirementRegistry
+          )
+        )
       )
     ),
     new Captured(
