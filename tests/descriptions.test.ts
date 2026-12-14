@@ -1,7 +1,10 @@
 import * as Wonders from '../Wonders';
 import { DARWINS_VOYAGE_ADVANCES } from '../lib/darwinsVoyage';
 import { EffectDescription } from '@civ-clone/core-rule/Description';
-import { GREAT_LIBRARY_HOLDERS } from '../Rules/Player/research-complete';
+import {
+  GREAT_LIBRARY_HOLDERS,
+  GREAT_LIBRARY_RULE,
+} from '../Rules/Player/research-complete';
 import { Movement } from '@civ-clone/core-unit/Yields';
 import Production from '@civ-clone/base-terrain-yield-production/Production';
 import Research from '@civ-clone/base-city-yield-research/Research';
@@ -88,6 +91,8 @@ describe('descriptions', (): void => {
         'GreatWall',
         // civ2-city-happiness: Women's Suffrage as a Police Station.
         'WomensSuffrage',
+        // A plugin provides it (@civ-clone/leonardos-workshop), and its rules say what it does.
+        'LeonardosWorkshop',
       ].sort()
     );
   });
@@ -234,6 +239,7 @@ describe('descriptions', (): void => {
       [base] = greatLibraryRules({
         GreatLibrary: Wonders.GreatLibrary,
         holders: GREAT_LIBRARY_HOLDERS,
+        id: GREAT_LIBRARY_RULE,
       });
 
     expect(description.value).to.equal(GREAT_LIBRARY_HOLDERS);

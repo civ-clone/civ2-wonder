@@ -10,14 +10,9 @@ import {
   WonderRegistry,
   instance as wonderRegistryInstance,
 } from '@civ-clone/core-wonder/WonderRegistry';
-import leonardoUpgrade, {
-  LeonardoRegistries,
-  leonardoWait,
-} from '../../lib/leonardo';
-import { advanceUpgradeRule } from '@civ-clone/base-unit-upgrade/lib/wonderUpgradeRules';
 import Complete from '@civ-clone/core-science/Rules/Complete';
 import Description from '@civ-clone/core-rule/Description';
-import { GreatLibrary, LeonardosWorkshop } from '../../Wonders';
+import { GreatLibrary } from '../../Wonders';
 import PlayerResearch from '@civ-clone/core-science/PlayerResearch';
 import { describedRule } from '../../lib/describedRule';
 import { greatLibraryRules } from '@civ-clone/base-wonder/lib/greatLibraryRules';
@@ -29,62 +24,43 @@ import isBarbarian from '@civ-clone/base-civilization-barbarian/isBarbarian';
  */
 export const GREAT_LIBRARY_HOLDERS = 2;
 
+/** The Great Library's rule's id, which a plugin can place its own rule against (core-rule's `Before`, `After`). */
+export const GREAT_LIBRARY_RULE =
+  'civ2-wonder:player/research-complete/great-library';
+
 /**
- * Leonardo's Workshop upgrades its owner's units each time they're given an advance, however they got it, before the
- *  Great Library looks at it (OpenCiv2 `civ_give_advance` calls `civ_leonardo_upgrade` just ahead of its Great Library
- *  check). The advance is already theirs, so discovering the one that expires the Wonder upgrades nothing.
+ * The Great Library's rule. Leonardo's Workshop, which a plugin provides (@civ-clone/leonardos-workshop), places its
+ *  own straight before it, as OpenCiv2 `civ_give_advance` calls `civ_leonardo_upgrade` just ahead of its Great Library
+ *  check.
  */
 export const getRules = (
   playerResearchRegistry: PlayerResearchRegistry = playerResearchRegistryInstance,
   wonderRegistry: WonderRegistry = wonderRegistryInstance,
-  requirementRegistry: RequirementRegistry = requirementRegistryInstance,
-  leonardoRegistries: LeonardoRegistries = {}
-): Complete[] => {
-  const upgrade = leonardoUpgrade({
+  requirementRegistry: RequirementRegistry = requirementRegistryInstance
+): Complete[] => [
+  // base-wonder's rule, saying what it does (civ-clone/web-renderer#1196).
+  ...greatLibraryRules(
+    {
+      GreatLibrary,
+      holders: GREAT_LIBRARY_HOLDERS,
+      id: GREAT_LIBRARY_RULE,
+      counts: (playerResearch: PlayerResearch): boolean =>
+        !isBarbarian(playerResearch.player()),
+    },
     playerResearchRegistry,
-    requirementRegistry,
     wonderRegistry,
-    ...leonardoRegistries,
-  });
-
-  return [
-    // Leonardo's Workshop, and again after the advance taken from a captured city, when `city_capture` runs its own pass
-    //  (`Rules/City/captured`).
-    advanceUpgradeRule(
-      'civ2-wonder:player/research-complete/leonardos-workshop',
-      upgrade,
-      {
-        wait: leonardoWait,
-        description: new Description({
-          type: 'unit_upgrade',
-          subject: LeonardosWorkshop,
-          scope: 'player',
-        }),
-      }
-    ),
-    // base-wonder's rule, saying what it does (civ-clone/web-renderer#1196).
-    ...greatLibraryRules(
-      {
-        GreatLibrary,
-        holders: GREAT_LIBRARY_HOLDERS,
-        counts: (playerResearch: PlayerResearch): boolean =>
-          !isBarbarian(playerResearch.player()),
-      },
-      playerResearchRegistry,
-      wonderRegistry,
-      requirementRegistry
-    ).map(
-      (rule: Complete): Complete =>
-        describedRule(
-          rule,
-          new Description({
-            type: 'shared_advances',
-            subject: GreatLibrary,
-            value: GREAT_LIBRARY_HOLDERS,
-          })
-        )
-    ),
-  ];
-};
+    requirementRegistry
+  ).map(
+    (rule: Complete): Complete =>
+      describedRule(
+        rule,
+        new Description({
+          type: 'shared_advances',
+          subject: GreatLibrary,
+          value: GREAT_LIBRARY_HOLDERS,
+        })
+      )
+  ),
+];
 
 export default getRules;

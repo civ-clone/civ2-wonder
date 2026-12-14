@@ -24,14 +24,12 @@ import cityYield from './Rules/City/yield';
 import cityYieldModifier from './Rules/City/yield-modifier';
 import diplomacy from './lib/diplomacy';
 import { deriveObsoleteRules } from '@civ-clone/base-wonder/lib/obsoleteRules';
-import cityCaptured from './Rules/City/captured';
 import cityTileYield from './Rules/City/tile-yield';
 import { darwinsVoyageStartedRules } from './lib/darwinsVoyage';
-import upgradedRules, {
-  registerUpgradedEmit,
-} from '@civ-clone/base-unit-upgrade/lib/upgradedRules';
-import { LeonardosWorkshop } from './Wonders';
-import Veteran from '@civ-clone/base-unit-improvement-veteran/UnitImprovements/Veteran';
+import BuildItemOrder from '@civ-clone/core-city-build/Rules/BuildItemOrder';
+import Effect from '@civ-clone/core-rule/Effect';
+import Wonder from '@civ-clone/core-wonder/Wonder';
+import { wonderTypes } from './lib/wonderTable';
 import governmentsAvailability from './Rules/Governments/availability';
 import playerAnarchyDuration from './Rules/Player/anarchy-duration';
 import playerResearchComplete from './Rules/Player/research-complete';
@@ -39,19 +37,14 @@ import promotionChance from './Rules/Unit/promotion-chance';
 import unitYield from './Rules/Unit/yield';
 
 export const register = (game: Game): void => {
-  // What Leonardo's Workshop needs to upgrade units: the game's own transport registry and rules go to a unit that
-  //  becomes a transport (base-unit-upgrade's `changeType`).
-  const leonardoRegistries = {
-    playerResearchRegistry: game.playerResearch,
-    requirementRegistry: game.requirements,
-    ruleRegistry: game.rules,
-    transportRegistry: game.transports,
-    unitRegistry: game.units,
-    wonderRegistry: game.wonders,
-  };
-
   game.rules.register(
-    builtOnceRule('civ2-wonder', game.wonders, game.cityImprovements)
+    builtOnceRule('civ2-wonder', game.wonders, game.cityImprovements),
+    // The Wonders are listed in RULES.TXT's order wherever a city's choices are, those a plugin provides (Leonardo's
+    //  Workshop) in their places too.
+    new BuildItemOrder(
+      'civ2-wonder:city/build-item-order/wonders',
+      new Effect((): (typeof Wonder)[] => wonderTypes)
+    )
   );
 
   // Which Wonders a city may build, from the entries in `Requirements`, through the game's `requirements`.
@@ -78,13 +71,13 @@ export const register = (game: Game): void => {
     }),
     ...cityBuildCost(),
     ...cityBuildingComplete({
-      ...leonardoRegistries,
       cityBuildRegistry: game.cityBuilds,
       engine: game.engine,
       pendingEffects: game.pendingEffects,
+      playerResearchRegistry: game.playerResearch,
       playerWorldRegistry: game.playerWorlds,
+      wonderRegistry: game.wonders,
     }),
-    ...cityCaptured(leonardoRegistries, game.rules),
     ...cityCost(game.playerResearch, game.wonders, game.requirements),
     ...wonderDestroyedRules(game.wonders),
     ...dropBuiltWonderRules(
@@ -123,24 +116,8 @@ export const register = (game: Game): void => {
     ...playerResearchComplete(
       game.playerResearch,
       game.wonders,
-      game.requirements,
-      leonardoRegistries
-    ),
-    // A unit Leonardo's Workshop upgrades is no longer a veteran (`civ_leonardo_upgrade` clears `UNITF_VETERAN`). An
-    //  upgrade with another cause, such as a paid one from an add-on, keeps it.
-    ...upgradedRules('civ2-wonder:unit/upgraded', {
-      loses: [Veteran],
-      cause: { kind: 'wonder', Wonder: LeonardosWorkshop },
-      emit: false,
-      unitImprovementRegistry: game.unitImprovements,
-    })
-  );
-
-  // The client is told, once a unit, by base-unit-upgrade's one emitter, which anything else that upgrades units shares.
-  registerUpgradedEmit(
-    game.rules,
-    game.engine,
-    'civ2-wonder:unit/upgraded/emit'
+      game.requirements
+    )
   );
 
   // Wonders going obsolete (@ENDWONDER): announced on the first discovery; base-wonder's `isObsolete` reads the entries.

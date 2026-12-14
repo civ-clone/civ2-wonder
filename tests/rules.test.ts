@@ -1,6 +1,14 @@
 import * as Wonders from '../Wonders';
 import { obsoletedBy, requiresAdvance } from '../Requirements';
-import { wonderRows, wonderTypes } from '../lib/wonderTable';
+import {
+  ownWonderRows,
+  ownWonderTypes,
+  pluginWonderTypes,
+  wonderRows,
+  wonderTypes,
+} from '../lib/wonderTable';
+import { GREAT_LIBRARY_RULE } from '../Rules/Player/research-complete';
+import { orderedBuildItems } from '@civ-clone/core-city-build/Rules/BuildItemOrder';
 import BuildCost from '@civ-clone/core-city-build/Rules/BuildCost';
 import BuildItem from '@civ-clone/core-city-build/BuildItem';
 import Buildable from '@civ-clone/core-city-build/Buildable';
@@ -41,9 +49,14 @@ describe('the Wonders', (): void => {
     );
   });
 
-  it('need their advance, and 10 go obsolete for the world', (): void => {
-    expect(requiresAdvance.length).to.equal(28);
-    expect(obsoletedBy.length).to.equal(10);
+  it('need their advance, and 9 go obsolete for the world, but for the one a plugin provides', (): void => {
+    expect(requiresAdvance.length).to.equal(27);
+    expect(obsoletedBy.length).to.equal(9);
+    expect(
+      [...requiresAdvance, ...obsoletedBy].some(
+        (entry) => entry.subject === Wonders.LeonardosWorkshop
+      )
+    ).false;
     expect(obsoletedBy.every((entry) => entry.range === 'world')).true;
     expect(requiresAdvance.every((entry) => entry.range !== 'world')).true;
   });
@@ -57,7 +70,14 @@ describe('the Wonders', (): void => {
         return (rule.process(item) as unknown as { value(): number }).value();
       };
 
-    expect(rules.length).to.equal(28);
+    expect(rules.length).to.equal(27);
+    expect(
+      rules.some((rule: BuildCost) =>
+        rule.validate({
+          item: () => Wonders.LeonardosWorkshop,
+        } as unknown as BuildItem)
+      )
+    ).false;
     expect(cost(Wonders.Pyramids as unknown as typeof Buildable)).to.equal(200);
     expect(cost(Wonders.GreatLibrary as unknown as typeof Buildable)).to.equal(
       300
@@ -68,6 +88,41 @@ describe('the Wonders', (): void => {
     expect(cost(Wonders.CureForCancer as unknown as typeof Buildable)).to.equal(
       600
     );
+  });
+});
+
+describe('a plugin’s Wonder', (): void => {
+  it('keeps its place in RULES.TXT’s order and its row, and is built by no rule here', (): void => {
+    expect(pluginWonderTypes).to.deep.equal([Wonders.LeonardosWorkshop]);
+    expect(ownWonderTypes).to.deep.equal(
+      wonderTypes.filter(
+        (WonderType) => WonderType !== Wonders.LeonardosWorkshop
+      )
+    );
+    expect(wonderTypes.indexOf(Wonders.LeonardosWorkshop)).to.equal(14);
+    expect(ownWonderRows.length).to.equal(27);
+  });
+
+  it('is listed in its place among the Wonders a city can build', (): void => {
+    const game = new Game();
+
+    register(game);
+    game.availableCityBuildItems.register(
+      ...ownWonderTypes,
+      Wonders.LeonardosWorkshop
+    );
+
+    expect(
+      orderedBuildItems(game.availableCityBuildItems, game.rules)
+    ).to.deep.equal(wonderTypes);
+  });
+
+  it('places its rule before the Great Library’s, which has an id', (): void => {
+    const game = new Game();
+
+    register(game);
+
+    expect(game.rules.getById(GREAT_LIBRARY_RULE)).not.null;
   });
 });
 
@@ -92,10 +147,10 @@ describe('registerRules', (): void => {
       ids.filter((id) =>
         id.startsWith('civ2-wonder:city/build/requires-advance/')
       ).length
-    ).to.equal(28);
+    ).to.equal(27);
     expect(
       ids.filter((id) => id.startsWith('civ2-wonder:wonder/obsolete/')).length
-    ).to.equal(10);
+    ).to.equal(9);
   });
 
   it('adds the obsolete entries to the game’s requirements, where `isObsolete` reads them', (): void => {

@@ -295,8 +295,7 @@ describe('the Great Library', (): void => {
         wonderRegistry,
         requirementRegistry,
       } = setUp(),
-      // After Leonardo's Workshop's rule, as `civ_give_advance` calls `civ_leonardo_upgrade` first.
-      [, rule] = playerResearchComplete(
+      [rule] = playerResearchComplete(
         playerResearchRegistry,
         wonderRegistry,
         requirementRegistry
