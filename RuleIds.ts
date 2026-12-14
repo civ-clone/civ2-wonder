@@ -19,6 +19,17 @@ export const MARCO_POLOS_EMBASSY_EMBASSY_RULE =
 export const UNITED_NATIONS_EMBASSY_RULE =
   'civ2-wonder:player/has-embassy/united-nations';
 
+/**
+ * Marco Polo's Embassy and the United Nations: their owner learns of every other player (a `Sighting`, which isn't
+ *  contact), when either is built or captured and at the start of each of the owner's turns (civ-clone/web-renderer#2042).
+ */
+export const EMBASSY_SIGHTING_COMPLETE_RULE =
+  'civ2-wonder:city/building-complete/embassy-sighting';
+export const EMBASSY_SIGHTING_CAPTURED_RULE =
+  'civ2-wonder:city/captured/embassy-sighting';
+export const EMBASSY_SIGHTING_TURN_START_RULE =
+  'civ2-wonder:player/turn-start/embassy-sighting';
+
 /** The Eiffel Tower's effect on its builder's reputation, the others' attitudes and their vendettas. */
 export const EIFFEL_TOWER_COMPLETE_RULE =
   'civ2-wonder:city/building-complete/eiffel-tower';

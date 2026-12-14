@@ -9,8 +9,10 @@ import { WonderRegistry } from '@civ-clone/core-wonder/WonderRegistry';
 import BuildingComplete from '@civ-clone/core-city-build/Rules/BulidingComplete';
 import Captured from '@civ-clone/core-city/Rules/Captured';
 import HasEmbassy from '@civ-clone/base-diplomacy/Rules/HasEmbassy';
+import Player from '@civ-clone/core-player/Player';
 import Wonder from '@civ-clone/core-wonder/Wonder';
 import Created from '@civ-clone/core-diplomacy/Rules/Interaction/Created';
+import TurnStart from '@civ-clone/core-player/Rules/TurnStart';
 export interface DiplomacyRegistries {
   interactionRegistry?: InteractionRegistry;
   pendingEffectRegistry?: PendingEffectRegistry;
@@ -27,6 +29,21 @@ export declare const EIFFEL_TOWER_ATTITUDE = 25;
 export declare const MANHATTAN_PROJECT_REPUTATION = 6;
 /** The wonders that act as an embassy with every other player, for their owner, with the rule that says so. */
 export declare const embassyWonders: [typeof Wonder, string][];
+/**
+ * Marco Polo's Embassy and the United Nations act as an embassy with everyone, which is how their owner may name a
+ *  player it has never met. A `Sighting` (base-diplomacy-interaction-contact) keeps that, so it outlives a save and the
+ *  Wonder (civ-clone/web-renderer#2042): `player`, if it owns either, learns of every other player but the barbarians.
+ *  An older game's owner is given theirs at its next turn start, and by the host when the game is loaded.
+ */
+export declare const embassySightings: ({
+  interactionRegistry,
+  playerRegistry,
+  playerResearchRegistry,
+  requirementRegistry,
+  ruleRegistry,
+  turn,
+  wonderRegistry,
+}?: DiplomacyRegistries) => (player: Player, owns?: boolean) => void;
 /**
  * The diplomatic parts of Civilization II's wonders that aren't in civ2-diplomacy's own formulas (OpenCiv2,
  *  richardpenman/civ2@e39fe7b). civ2-diplomacy reads who owns Marco Polo's, the Great Wall, the United Nations, the
@@ -61,5 +78,6 @@ export declare const getRules: ({
   | BuildingComplete
   | Captured
   | Created
+  | TurnStart
 )[];
 export default getRules;

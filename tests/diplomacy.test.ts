@@ -38,6 +38,8 @@ import Vendetta from '@civ-clone/library-diplomacy/Declarations/Vendetta';
 import Wonder from '@civ-clone/core-wonder/Wonder';
 import { expect } from 'chai';
 import diplomacy from '../lib/diplomacy';
+import Sighting from '@civ-clone/base-diplomacy-interaction-contact/Sighting';
+import TurnStart from '@civ-clone/core-player/Rules/TurnStart';
 import hasEmbassy from '@civ-clone/base-diplomacy/lib/embassy';
 import setUp from './lib/setUp';
 
@@ -174,6 +176,96 @@ describe('diplomatic wonders', (): void => {
         capture(wonder, a);
 
         expect(contacts(interactionRegistry, owner, a)).equal(0);
+      });
+
+      it('has its owner sight every other player but the barbarians: built, captured and at a turn start, once each way (civ-clone/web-renderer#2042)', (): void => {
+        const {
+          players,
+          barbarian,
+          interactionRegistry,
+          ruleRegistry,
+          complete,
+          capture,
+        } = game();
+
+        const sighted = (): string[] =>
+            interactionRegistry
+              .entries()
+              .filter(
+                (interaction): interaction is Sighting =>
+                  interaction instanceof Sighting
+              )
+              .map(
+                (sighting) =>
+                  `${names.get(sighting.seer())}>${names.get(sighting.seen())}`
+              )
+              .sort(),
+          [owner, a] = players,
+          names = new Map<Player, string>([
+            ...players.map((player, index): [Player, string] => [
+              player,
+              ['owner', 'a', 'b', 'c', 'd', 'e', 'f'][index],
+            ]),
+            [barbarian, 'barbarian'],
+          ]),
+          // Who `seer` has sighted: every other player but the barbarians.
+          all = (seer: string): string[] =>
+            players
+              .map((player) => names.get(player)!)
+              .filter((name) => name !== seer)
+              .map((name) => `${seer}>${name}`);
+
+        ruleRegistry.process(TurnStart, owner);
+
+        expect(sighted()).to.deep.equal([]);
+
+        const wonder = complete(owner, WonderType);
+
+        expect(sighted()).to.deep.equal(all('owner'));
+
+        ruleRegistry.process(TurnStart, owner);
+
+        expect(sighted()).to.deep.equal(all('owner'));
+
+        capture(wonder, a);
+
+        expect(sighted()).to.deep.equal([...all('a'), ...all('owner')].sort());
+        expect(contacts(interactionRegistry, owner, a)).equal(0);
+      });
+
+      it('gives an owner from an older game its sightings at its next turn start', (): void => {
+        const {
+          players: [owner, a],
+          interactionRegistry,
+          ruleRegistry,
+          build,
+          city,
+        } = game();
+
+        // Built before these rules existed: registered, with no `BuildingComplete` rules run.
+        build(new WonderType(city(owner), ruleRegistry));
+
+        const sightings = (): number =>
+          interactionRegistry
+            .entries()
+            .filter((interaction) => interaction instanceof Sighting).length;
+
+        expect(sightings()).equal(0);
+
+        ruleRegistry.process(TurnStart, a);
+
+        expect(sightings()).equal(0);
+
+        ruleRegistry.process(TurnStart, owner);
+
+        expect(
+          interactionRegistry
+            .getByPlayers(owner, a)
+            .some(
+              (interaction) =>
+                interaction instanceof Sighting && interaction.seer() === owner
+            )
+        ).true;
       });
     });
   }
