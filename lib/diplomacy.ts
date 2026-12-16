@@ -332,10 +332,13 @@ export const getRules = ({
     ),
     new Transferred(
       TEMPORARY_EMBASSY_TRANSFERRED_RULE,
-      new Effect((city: City, player: Player, from: Player): void => {
-        embassies(from);
-        embassies(player);
-      })
+      // Every owner, not only the two: a civil war's rebels appear as they are given their cities, and one of the
+      //  others may own the United Nations (civ-clone/web-renderer#2053).
+      new Effect((city: City, player: Player, from: Player): void =>
+        new Set([from, player, ...playerRegistry.entries()]).forEach(
+          (owner: Player): void => embassies(owner)
+        )
+      )
     ),
     // And when it goes obsolete (Marco Polo's, with Communism discovered by anyone).
     new Obsolete(
