@@ -134,6 +134,7 @@ const game = () => {
     };
 
   return {
+    playerRegistry,
     ...set,
     interactionRegistry,
     pendingEffectRegistry,
@@ -303,6 +304,31 @@ describe('diplomatic wonders', (): void => {
             .entries()
             .filter((interaction) => interaction instanceof TemporaryEmbassy)
         ).to.have.length(0);
+      });
+
+      it('is had with rebels as they are given their first city (civ-clone/web-renderer#2053)', (): void => {
+        const {
+            players: [owner, a],
+            interactionRegistry,
+            playerRegistry,
+            ruleRegistry,
+            complete,
+          } = game(),
+          rebels = new Player(ruleRegistry);
+
+        complete(owner, WonderType);
+        playerRegistry.register(rebels);
+        expect(hasEmbassy({ interactionRegistry }, owner, rebels)).false;
+
+        ruleRegistry.process(
+          Transferred,
+          { player: () => rebels } as unknown as City,
+          rebels,
+          a
+        );
+
+        expect(hasEmbassy({ interactionRegistry }, owner, rebels)).true;
+        expect(hasEmbassy({ interactionRegistry }, rebels, owner)).false;
       });
 
       it("leaves an embassy of the owner's own when it lapses", (): void => {
