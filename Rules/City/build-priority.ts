@@ -27,15 +27,15 @@ import { ClientRegistry } from '@civ-clone/core-client/ClientRegistry';
 import { PlayerRegistry } from '@civ-clone/core-player/PlayerRegistry';
 import { RuleRegistry } from '@civ-clone/core-rule/RuleRegistry';
 import { TraitRegistry } from '@civ-clone/core-civilization/TraitRegistry';
-import Aggressive from '@civ-clone/base-leader-trait-aggression/Aggression/Aggressive';
-import Civilized from '@civ-clone/base-leader-trait-militarism/Militarism/Civilized';
-import Militaristic from '@civ-clone/base-leader-trait-militarism/Militarism/Militaristic';
+import {
+  AggressionScale,
+  MilitarismScale,
+} from '@civ-clone/core-civilization/LeaderScale';
 import BuildPriority from '@civ-clone/core-city-build/Rules/BuildPriority';
 import Player from '@civ-clone/core-player/Player';
 import Rocketry from '@civ-clone/base-science-advance-rocketry/Rocketry';
-import Trait from '@civ-clone/core-civilization/Trait';
 import isHuman from '@civ-clone/base-difficulty/lib/isHuman';
-import leaderTraits from '@civ-clone/base-leader-personality/lib/leaderTraits';
+import { roundedPlayerPlace } from '@civ-clone/base-leader-personality/lib/playerPlace';
 import { militaryPower } from '@civ-clone/core-power/lib/strength';
 import { IBuildable as Buildable } from '@civ-clone/core-city-build/Buildable';
 import CityBuild from '@civ-clone/core-city-build/CityBuild';
@@ -134,15 +134,10 @@ export interface ManhattanProjectDependencies {
  *  person doesn't know Rocketry); that isn't here.
  */
 // The leader's civilize attitude: −1 militaristic, 1 civilized, 0 otherwise.
-const civilizeOf = (traitRegistry: TraitRegistry, player: Player): number => {
-  const traits = leaderTraits(traitRegistry, player);
-
-  return traits.some((trait: Trait): boolean => trait instanceof Militaristic)
-    ? -1
-    : traits.some((trait: Trait): boolean => trait instanceof Civilized)
-    ? 1
-    : 0;
-};
+export const civilizeOf = (
+  traitRegistry: TraitRegistry,
+  player: Player
+): number => 0 - roundedPlayerPlace(traitRegistry, player, MilitarismScale);
 
 export const wantsManhattanProject = (
   {
@@ -162,9 +157,7 @@ export const wantsManhattanProject = (
   let own: number | null = null;
 
   return (
-    leaderTraits(traitRegistry, player).some(
-      (trait: Trait): boolean => trait instanceof Aggressive
-    ) &&
+    roundedPlayerPlace(traitRegistry, player, AggressionScale) > 0 &&
     knowsRocketry(player) &&
     !playerRegistry
       .entries()
