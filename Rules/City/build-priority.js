@@ -1,19 +1,17 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.manhattanProjectRules = exports.wantsManhattanProject = exports.manhattanProjectBias = exports.NEVER_WANTED = exports.getRules = void 0;
+exports.manhattanProjectRules = exports.wantsManhattanProject = exports.civilizeOf = exports.manhattanProjectBias = exports.NEVER_WANTED = exports.getRules = void 0;
 const CityBuildRegistry_1 = require("@civ-clone/core-city-build/CityBuildRegistry");
 const CityRegistry_1 = require("@civ-clone/core-city/CityRegistry");
 const Wonders_1 = require("../../Wonders");
 const PlayerResearchRegistry_1 = require("@civ-clone/core-science/PlayerResearchRegistry");
 const RequirementRegistry_1 = require("@civ-clone/core-requirement/RequirementRegistry");
 const UnitRegistry_1 = require("@civ-clone/core-unit/UnitRegistry");
-const Aggressive_1 = require("@civ-clone/base-leader-trait-aggression/Aggression/Aggressive");
-const Civilized_1 = require("@civ-clone/base-leader-trait-militarism/Militarism/Civilized");
-const Militaristic_1 = require("@civ-clone/base-leader-trait-militarism/Militarism/Militaristic");
+const LeaderScale_1 = require("@civ-clone/core-civilization/LeaderScale");
 const BuildPriority_1 = require("@civ-clone/core-city-build/Rules/BuildPriority");
 const Rocketry_1 = require("@civ-clone/base-science-advance-rocketry/Rocketry");
 const isHuman_1 = require("@civ-clone/base-difficulty/lib/isHuman");
-const leaderTraits_1 = require("@civ-clone/base-leader-personality/lib/leaderTraits");
+const playerPlace_1 = require("@civ-clone/base-leader-personality/lib/playerPlace");
 const strength_1 = require("@civ-clone/core-power/lib/strength");
 const Criterion_1 = require("@civ-clone/core-rule/Criterion");
 const Effect_1 = require("@civ-clone/core-rule/Effect");
@@ -57,18 +55,12 @@ exports.manhattanProjectBias = manhattanProjectBias;
  *  person doesn't know Rocketry); that isn't here.
  */
 // The leader's civilize attitude: −1 militaristic, 1 civilized, 0 otherwise.
-const civilizeOf = (traitRegistry, player) => {
-    const traits = (0, leaderTraits_1.default)(traitRegistry, player);
-    return traits.some((trait) => trait instanceof Militaristic_1.default)
-        ? -1
-        : traits.some((trait) => trait instanceof Civilized_1.default)
-            ? 1
-            : 0;
-};
+const civilizeOf = (traitRegistry, player) => 0 - (0, playerPlace_1.roundedPlayerPlace)(traitRegistry, player, LeaderScale_1.MilitarismScale);
+exports.civilizeOf = civilizeOf;
 const wantsManhattanProject = ({ clientRegistry, playerRegistry, playerResearchRegistry, ruleRegistry, traitRegistry, unitRegistry, }, player) => {
     const knowsRocketry = (other) => playerResearchRegistry.getByPlayer(other).completed(Rocketry_1.default), power = (other) => (0, strength_1.militaryPower)(unitRegistry.getByPlayer(other), ruleRegistry);
     let own = null;
-    return ((0, leaderTraits_1.default)(traitRegistry, player).some((trait) => trait instanceof Aggressive_1.default) &&
+    return ((0, playerPlace_1.roundedPlayerPlace)(traitRegistry, player, LeaderScale_1.AggressionScale) > 0 &&
         knowsRocketry(player) &&
         !playerRegistry
             .entries()
@@ -88,7 +80,7 @@ const manhattanProjectRules = (dependencies) => [
     new BuildPriority_1.default('civ2-wonder:city/build-priority/manhattan-project', new Criterion_1.default((cityBuild) => !cityBuild.auto()), new Criterion_1.default((cityBuild, BuildItem) => BuildItem === Wonders_1.ManhattanProject), new Effect_1.default((cityBuild) => {
         const player = cityBuild.city().player();
         return (0, exports.wantsManhattanProject)(dependencies, player)
-            ? (0, exports.manhattanProjectBias)(civilizeOf(dependencies.traitRegistry, player))
+            ? (0, exports.manhattanProjectBias)((0, exports.civilizeOf)(dependencies.traitRegistry, player))
             : exports.NEVER_WANTED;
     })),
 ];
