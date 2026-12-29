@@ -35,7 +35,10 @@ import BuildPriority from '@civ-clone/core-city-build/Rules/BuildPriority';
 import Player from '@civ-clone/core-player/Player';
 import Rocketry from '@civ-clone/base-science-advance-rocketry/Rocketry';
 import isHuman from '@civ-clone/base-difficulty/lib/isHuman';
-import { roundedPlayerPlace } from '@civ-clone/base-leader-personality/lib/playerPlace';
+import {
+  playerPlace,
+  roundedPlayerPlace,
+} from '@civ-clone/base-leader-personality/lib/playerPlace';
 import { militaryPower } from '@civ-clone/core-power/lib/strength';
 import { IBuildable as Buildable } from '@civ-clone/core-city-build/Buildable';
 import CityBuild from '@civ-clone/core-city-build/CityBuild';
@@ -133,11 +136,13 @@ export interface ManhattanProjectDependencies {
  *  military strength. The original also wants it more while the strongest player is a person (more again if that
  *  person doesn't know Rocketry); that isn't here.
  */
-// The leader's civilize attitude: −1 militaristic, 1 civilized, 0 otherwise.
+// The leader's civilize attitude: −1 militaristic, 1 civilized, 0 otherwise, and anywhere between for a player who
+//  stands between two of them (civ-clone/web-renderer#2454). `manhattanProjectBias` is a straight line in it, so a
+//  player part of the way to Civilized wants the Manhattan Project that part less.
 export const civilizeOf = (
   traitRegistry: TraitRegistry,
   player: Player
-): number => 0 - roundedPlayerPlace(traitRegistry, player, MilitarismScale);
+): number => 0 - playerPlace(traitRegistry, player, MilitarismScale);
 
 export const wantsManhattanProject = (
   {
@@ -157,6 +162,7 @@ export const wantsManhattanProject = (
   let own: number | null = null;
 
   return (
+    // A yes or a no, so it goes by the attitude the player stands nearest: at least half way to Aggressive.
     roundedPlayerPlace(traitRegistry, player, AggressionScale) > 0 &&
     knowsRocketry(player) &&
     !playerRegistry
