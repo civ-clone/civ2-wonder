@@ -18,22 +18,16 @@ import Player from '@civ-clone/core-player/Player';
  *  another scale. base-wonder's rule takes no extra criterion, so each is wrapped: the same id and priority, a city not
  *  on Auto, then the rule's own criteria and effect.
  */
-export declare const getRules: (
-  cityRegistry?: CityRegistry,
-  cityBuildRegistry?: CityBuildRegistry,
-  playerResearchRegistry?: PlayerResearchRegistry,
-  unitRegistry?: UnitRegistry,
-  requirementRegistry?: RequirementRegistry
-) => BuildPriority[];
+export declare const getRules: (cityRegistry?: CityRegistry, cityBuildRegistry?: CityBuildRegistry, playerResearchRegistry?: PlayerResearchRegistry, unitRegistry?: UnitRegistry, requirementRegistry?: RequirementRegistry) => BuildPriority[];
 export declare const NEVER_WANTED = -1000;
 export declare const manhattanProjectBias: (civilize: number) => number;
 export interface ManhattanProjectDependencies {
-  clientRegistry: ClientRegistry;
-  playerRegistry: PlayerRegistry;
-  playerResearchRegistry: PlayerResearchRegistry;
-  ruleRegistry: RuleRegistry;
-  traitRegistry: TraitRegistry;
-  unitRegistry: UnitRegistry;
+    clientRegistry: ClientRegistry;
+    playerRegistry: PlayerRegistry;
+    playerResearchRegistry: PlayerResearchRegistry;
+    ruleRegistry: RuleRegistry;
+    traitRegistry: TraitRegistry;
+    unitRegistry: UnitRegistry;
 }
 /**
  * Whether a computer player wants the Manhattan Project, which lets every player build nuclear weapons: its leader's
@@ -44,28 +38,13 @@ export interface ManhattanProjectDependencies {
  *  military strength. The original also wants it more while the strongest player is a person (more again if that
  *  person doesn't know Rocketry); that isn't here.
  */
-export declare const civilizeOf: (
-  traitRegistry: TraitRegistry,
-  player: Player
-) => number;
-export declare const wantsManhattanProject: (
-  {
-    clientRegistry,
-    playerRegistry,
-    playerResearchRegistry,
-    ruleRegistry,
-    traitRegistry,
-    unitRegistry,
-  }: ManhattanProjectDependencies,
-  player: Player
-) => boolean;
+export declare const civilizeOf: (traitRegistry: TraitRegistry, player: Player) => number;
+export declare const wantsManhattanProject: ({ clientRegistry, playerRegistry, playerResearchRegistry, ruleRegistry, traitRegistry, unitRegistry, }: ManhattanProjectDependencies, player: Player) => boolean;
 /**
  * `civ2-wonder:city/build-priority/manhattan-project`: for a city not on Auto, the Manhattan Project scores
  *  `NEVER_WANTED` for a player that doesn't want it (`wantsManhattanProject`), and `manhattanProjectBias` for one that
  *  does. The bias stands on its own: `getRules`' Wonder priority adds 1.5 where its own criteria hold (the city makes 5
  *  shields or more, and no other city of the player's is building it), and doesn't where they don't.
  */
-export declare const manhattanProjectRules: (
-  dependencies: ManhattanProjectDependencies
-) => BuildPriority[];
+export declare const manhattanProjectRules: (dependencies: ManhattanProjectDependencies) => BuildPriority[];
 export default getRules;
