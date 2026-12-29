@@ -54,13 +54,17 @@ exports.manhattanProjectBias = manhattanProjectBias;
  *  military strength. The original also wants it more while the strongest player is a person (more again if that
  *  person doesn't know Rocketry); that isn't here.
  */
-// The leader's civilize attitude: −1 militaristic, 1 civilized, 0 otherwise.
-const civilizeOf = (traitRegistry, player) => 0 - (0, playerPlace_1.roundedPlayerPlace)(traitRegistry, player, LeaderScale_1.MilitarismScale);
+// The leader's civilize attitude: −1 militaristic, 1 civilized, 0 otherwise, and anywhere between for a player who
+//  stands between two of them (civ-clone/web-renderer#2454). `manhattanProjectBias` is a straight line in it, so a
+//  player part of the way to Civilized wants the Manhattan Project that part less.
+const civilizeOf = (traitRegistry, player) => 0 - (0, playerPlace_1.playerPlace)(traitRegistry, player, LeaderScale_1.MilitarismScale);
 exports.civilizeOf = civilizeOf;
 const wantsManhattanProject = ({ clientRegistry, playerRegistry, playerResearchRegistry, ruleRegistry, traitRegistry, unitRegistry, }, player) => {
     const knowsRocketry = (other) => playerResearchRegistry.getByPlayer(other).completed(Rocketry_1.default), power = (other) => (0, strength_1.militaryPower)(unitRegistry.getByPlayer(other), ruleRegistry);
     let own = null;
-    return ((0, playerPlace_1.roundedPlayerPlace)(traitRegistry, player, LeaderScale_1.AggressionScale) > 0 &&
+    return (
+    // A yes or a no, so it goes by the attitude the player stands nearest: at least half way to Aggressive.
+    (0, playerPlace_1.roundedPlayerPlace)(traitRegistry, player, LeaderScale_1.AggressionScale) > 0 &&
         knowsRocketry(player) &&
         !playerRegistry
             .entries()

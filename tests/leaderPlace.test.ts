@@ -1,4 +1,6 @@
-import { civilizeOf } from '../Rules/City/build-priority';
+import { civilizeOf, manhattanProjectBias } from '../Rules/City/build-priority';
+import { personalities } from '@civ-clone/base-leader-personality/Personality';
+import defaultGame from '@civ-clone/core-game/defaultGame';
 import Militaristic from '@civ-clone/base-leader-trait-militarism/Militarism/Militaristic';
 import MilitarismNormal from '@civ-clone/base-leader-trait-militarism/Militarism/Normal';
 import Civilized from '@civ-clone/base-leader-trait-militarism/Militarism/Civilized';
@@ -72,5 +74,29 @@ describe("the leader's civilize attitude", (): void => {
     }
 
     expect(civilizeOf(traitRegistry, player)).to.equal(0);
+  });
+
+  it('should read a player who stands between two attitudes as between them (civ-clone/web-renderer#2454)', (): void => {
+    const { player, traitRegistry } = ledWith(Militaristic),
+      registry = defaultGame.extension(personalities),
+      personality = registry.forPlayer(player);
+
+    // Two fifths of the way to Civilized, whatever the leader's trait says.
+    personality.setPlace(MilitarismScale, -0.4);
+
+    try {
+      expect(civilizeOf(traitRegistry, player)).to.be.closeTo(0.4, 1e-9);
+      expect(
+        manhattanProjectBias(civilizeOf(traitRegistry, player))
+      ).to.be.closeTo(
+        manhattanProjectBias(0) +
+          0.4 * (manhattanProjectBias(1) - manhattanProjectBias(0)),
+        1e-9
+      );
+    } finally {
+      registry.unregister(personality);
+    }
+
+    expect(civilizeOf(traitRegistry, player)).to.equal(-1);
   });
 });
